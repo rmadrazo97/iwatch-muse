@@ -2,7 +2,7 @@
 
 An open-source AI voice assistant for old Apple Watches, starting with the **Series 3** (watchOS 8).
 
-The character *is* the interface. A small animated blob lives on your watch face. You tap it and talk, and it listens, thinks and answers out loud. The watch stays a thin client: it captures your words, sends them over HTTPS to a small relay server you run, and speaks the reply. All the intelligence lives on the relay, so the watch never needs updating.
+The character *is* the interface. A small animated blob lives on your watch face. You tap it and talk, and it listens, thinks and answers out loud. The watch stays a thin client: it captures your words, sends them to a small relay server you run, and speaks the reply. All the intelligence lives on the relay, so the watch never needs updating.
 
 > Status: **proof of concept.** It builds and runs in the watchOS simulator. A real Series 3 build needs Xcode 26.x (see [Building](#building-the-watch-app)).
 
@@ -10,11 +10,13 @@ The character *is* the interface. A small animated blob lives on your watch face
 |---|---|---|---|---|
 | ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
 
-| tap → system input sheet | a live reply from the relay |
-|---|---|
-| ![input sheet](docs/screenshots/input-sheet.png) | ![reply](docs/screenshots/reply.png) |
+| tap → system input sheet | a live reply from the relay | no dictation sheet → text field |
+|---|---|---|
+| ![input sheet](docs/screenshots/input-sheet.png) | ![reply](docs/screenshots/reply.png) | ![fallback](docs/screenshots/text-field-fallback.png) |
 
 Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40mm).
+
+iwatch-muse is a standalone project. It doesn't use or connect to any other company's assistant, gadget SDK or account. The only backend is the relay in this repo, which calls the Claude API.
 
 ## Why
 
@@ -111,6 +113,7 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 | `-relayURL http://…` | override the relay URL without opening Settings |
 | `-autoAsk "hello"` | Debug builds only: send one question at launch |
 | `-autoListen YES` | Debug builds only: act as if the character was tapped at launch |
+| `-forceTextFieldFallback YES` | Debug builds only: behave as if the dictation sheet can't be presented, to test the text-field fallback |
 
 ## Running the relay
 
@@ -118,7 +121,7 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 cd relay
 npm install
 MOCK=1 npm start                       # canned replies, no API key needed
-ANTHROPIC_API_KEY=sk-... npm start      # real replies from Claude
+ANTHROPIC_API_KEY=sk-... MUSE_SECRET=pick-something npm start   # real replies from Claude
 ```
 
 The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.20:8787`. Details, options and the shared secret are in [relay/README.md](relay/README.md).
@@ -127,8 +130,10 @@ The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.
 
 - Put the Mac (or whatever runs the relay) and the watch/iPhone on the **same Wi-Fi**.
 - Use the Mac's **LAN IP**, not `localhost`. The relay listens on `0.0.0.0:8787` and logs the LAN address at startup.
-- **HTTPS and ATS.** watchOS blocks plain HTTP by default (App Transport Security). For development only, the **Debug** configuration merges `WatchApp/Config/Info-Debug.plist`, which sets `NSAllowsLocalNetworking`. That lets the app reach `http://<LAN IP>:8787` (tested in the watchOS 27.2 simulator, not yet on watchOS 8). **Release** builds have no ATS exception and need an `https://` relay, e.g. behind a reverse proxy or a tunnel such as Cloudflare Tunnel or Tailscale Funnel.
-- If the relay is reachable from the internet, set `MUSE_SECRET` and enter the same value in the watch's Settings.
+- **HTTPS and ATS.** App Transport Security blocks plain HTTP to *hostnames* by default. The **Debug** configuration merges `WatchApp/Config/Info-Debug.plist`, which sets `NSAllowsLocalNetworking`, so Debug builds can also use local names such as `http://my-mac.local:8787`. Release builds have no exception and need `https://` for any hostname, e.g. behind a reverse proxy or a tunnel such as Cloudflare Tunnel or Tailscale Funnel.
+- **Bare IP addresses are not covered by ATS.** In the watchOS 27.2 simulator, a **Release** build also reached `http://<LAN IP>:8787`. This hasn't been checked on watchOS 8. Plain HTTP means anyone on the same Wi-Fi can read the questions, the replies and the shared secret, so use it only on a network you trust.
+- **Shared secret.** A real (non-mock) relay refuses to start on the network without `MUSE_SECRET`, unless you set `HOST=127.0.0.1` or `ALLOW_OPEN=1`. Enter the same value in the watch's Settings.
+- **Keep your wrist up** while Pip is thinking. watchOS suspends the app when the wrist goes down; the request is then dropped and Pip says "Lost connection. Try again."
 
 ## Not verified yet
 

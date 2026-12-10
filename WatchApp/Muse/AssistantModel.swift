@@ -30,6 +30,10 @@ final class AssistantModel: ObservableObject {
     private var errorResetTask: Task<Void, Never>?
     private var speakingTimeout: Task<Void, Never>?
     private let maxHistoryTurns = 8
+    /// Matches the relay's limit on `text` (and on each history turn).
+    private let maxTextChars = 1000
+    /// Debug: behave as if no interface controller can present dictation.
+    private var forceTextFieldFallback = false
 
     init(settings: MuseSettings) {
         self.settings = settings
@@ -48,6 +52,7 @@ final class AssistantModel: ObservableObject {
         if pinnedState == nil, let question = args.string(forKey: "autoAsk"), !question.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.submit(question) }
         }
+        forceTextFieldFallback = args.bool(forKey: "forceTextFieldFallback")
         // `-autoListen YES` acts like a tap on the character at launch.
         if pinnedState == nil, args.bool(forKey: "autoListen") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.startListening() }
@@ -76,7 +81,7 @@ final class AssistantModel: ObservableObject {
         guard state != .thinking else { return }
         speaker.stop()
 
-        guard let controller = WKExtension.shared().visibleInterfaceController else {
+        guard !forceTextFieldFallback, let controller = WKExtension.shared().visibleInterfaceController else {
             // No interface controller to present from: point at the text field,
             // which opens the same system input sheet.
             needsTextFieldInput = true
@@ -107,7 +112,9 @@ final class AssistantModel: ObservableObject {
     // MARK: Ask
 
     func submit(_ rawText: String) {
-        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // One question at a time: ignore new input while a reply is on its way.
+        guard state != .thinking else { return }
+        let text = String(rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxTextChars))
         guard pinnedState == nil, !text.isEmpty else {
             cancelListening()
             return
@@ -162,8 +169,8 @@ final class AssistantModel: ObservableObject {
     }
 
     private func remember(user: String, assistant: String) {
-        history.append(Turn(role: .user, content: user))
-        history.append(Turn(role: .assistant, content: assistant))
+        history.append(Turn(role: .user, content: String(user.prefix(maxTextChars))))
+        history.append(Turn(role: .assistant, content: String(assistant.prefix(maxTextChars))))
         if history.count > maxHistoryTurns * 2 {
             history.removeFirst(history.count - maxHistoryTurns * 2)
         }
@@ -174,6 +181,9 @@ final class AssistantModel: ObservableObject {
             switch urlError.code {
             case .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .timedOut:
                 errorMessage = "Can't reach the relay."
+            case .networkConnectionLost, .cancelled:
+                // Typically the wrist went down and watchOS suspended the app mid-request.
+                errorMessage = "Lost connection. Try again."
             case .appTransportSecurityRequiresSecureConnection:
                 errorMessage = "Relay must use HTTPS in this build."
             default:

@@ -5,7 +5,7 @@
 xcuserdata/
 *.xcuserstate
 DerivedData/
-WatchApp/build/
+WatchApp/build*/
 build/
 *.ipa
 *.xcarchive

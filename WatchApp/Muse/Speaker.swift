@@ -16,6 +16,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     }
 
     func speak(_ text: String, voiceIdentifier: String) {
+        synthesizer.stopSpeaking(at: .immediate)
         configureSession()
         let utterance = AVSpeechUtterance(string: text)
         if !voiceIdentifier.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: voiceIdentifier) {
@@ -24,7 +25,6 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
             utterance.voice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
         }
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-        synthesizer.stopSpeaking(at: .immediate)
         synthesizer.speak(utterance)
     }
 
@@ -57,6 +57,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        // Release the audio session unless a new utterance has already started.
+        if !synthesizer.isSpeaking { deactivateSession() }
         DispatchQueue.main.async { self.onFinish?() }
     }
 }

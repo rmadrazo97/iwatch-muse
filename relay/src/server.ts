@@ -8,6 +8,8 @@
 //   MOCK=1             canned replies, no key, no network
 //   MUSE_SECRET        optional shared secret; the watch sends it as X-Muse-Secret
 //   PORT / HOST        default 8787 / 0.0.0.0 (reachable from your LAN)
+//   ALLOW_OPEN=1       allow a real (non-mock) relay on the network without MUSE_SECRET
+//   MAX_CONCURRENT     default 4; MAX_PER_MINUTE default 30 (extra requests get 429)
 
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
@@ -27,13 +29,32 @@ if (!mock && !process.env.ANTHROPIC_API_KEY) {
   process.exit(1);
 }
 
+// A real relay that anyone on the network can call spends the owner's API credit.
+const loopbackOnly = host === "127.0.0.1" || host === "::1" || host === "localhost";
+const allowOpen = process.env.ALLOW_OPEN === "1";
+if (!mock && !secret && !loopbackOnly && !allowOpen) {
+  console.error(
+    "Refusing to start an open relay: set MUSE_SECRET (and the same value in the watch's Settings),\n" +
+      "or HOST=127.0.0.1 for local-only use, or ALLOW_OPEN=1 if you really want no secret.",
+  );
+  process.exit(1);
+}
+
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 const replier = mock ? mockReplier() : claudeReplier({ model, effort, maxTokens });
-const server = createServer(createHandler({ replier, secret, log }));
+const server = createServer(
+  createHandler({
+    replier,
+    secret,
+    log,
+    maxConcurrent: Number(process.env.MAX_CONCURRENT ?? 4),
+    maxPerMinute: Number(process.env.MAX_PER_MINUTE ?? 30),
+  }),
+);
 
 server.listen(port, host, () => {
   log(`iwatch-muse relay listening on http://${host}:${port} (${mock ? "MOCK mode" : `model ${model}, effort ${effort}`})`);
-  log(secret ? "Shared secret required (X-Muse-Secret)." : "No shared secret set (MUSE_SECRET). Fine on a home LAN; set one before exposing the relay.");
+  log(secret ? "Shared secret required (X-Muse-Secret)." : "No shared secret set (MUSE_SECRET): anyone who can reach this port can use the relay.");
   const lan = Object.values(networkInterfaces())
     .flat()
     .filter((a) => a && a.family === "IPv4" && !a.internal)

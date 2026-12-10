@@ -26,7 +26,7 @@ At startup it logs the URL to enter on the watch, e.g. `http://192.168.1.20:8787
 
 → `200 { "reply": "How about Biscuit? It's cozy and a little bit silly." }`
 
-Errors come back as `{ "error": "..." }` with 400 (bad body), 401 (wrong secret), 413 (too long), 502/503 (upstream trouble) or 500. The watch shows the error text.
+Errors come back as `{ "error": "..." }` with 400 (bad body), 401 (wrong secret), 413 (too long), 429 (too many requests), 502/503 (upstream trouble) or 500. The error text is plain and short, and the watch shows it as is.
 
 The relay cleans `history` before it calls Claude. It keeps only `user`/`assistant` turns, merges repeats, starts on a user turn and ends on an assistant turn, and caps lengths. `GET /health` returns `{ "ok": true }`.
 
@@ -39,18 +39,28 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 | `EFFORT` | `low` | `low`, `medium` or `high`. `output_config.effort` is sent with every request; if you point `MODEL` at an older model that doesn't support effort, remove it in `src/relay.ts`. |
 | `MAX_TOKENS` | `1024` | Claude Haiku 5.5 thinks by default and thinking counts against this cap, so keep headroom even though replies are short. |
 | `MOCK` | | `1` = canned replies |
-| `MUSE_SECRET` | | if set, requests must carry the same value in `X-Muse-Secret` (compared in constant time) |
+| `MUSE_SECRET` | | requests must carry the same value in `X-Muse-Secret` (compared in constant time). Required for a real relay on the network (see below). |
+| `ALLOW_OPEN` | | `1` lets a real relay run on the network without `MUSE_SECRET` (not recommended) |
+| `MAX_CONCURRENT` / `MAX_PER_MINUTE` | `4` / `30` | extra requests get `429` |
 | `PORT` / `HOST` | `8787` / `0.0.0.0` | |
 
-The system prompt (in `src/relay.ts`) asks for one or two short spoken sentences with no markdown. The relay also strips stray markdown characters before replying. It returns a canned line if Claude refuses or returns no text.
+The system prompt (in `src/relay.ts`) asks for one or two short spoken sentences with no markdown. The relay also strips stray markdown characters before replying. It returns a canned line if Claude refuses or returns no text. A reply cut off by the token cap is trimmed to its last complete sentence.
 
 ## Reaching it from the watch
 
-Same Wi-Fi, LAN IP, Debug build. See the root [README](../README.md#reaching-the-relay-from-the-watch) for the ATS details. Plain HTTP works only in Debug builds. For anything beyond your home network, put the relay behind HTTPS and set `MUSE_SECRET`.
+Use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#reaching-the-relay-from-the-watch) for the ATS details. Plain HTTP is readable by anyone on the network, so for anything beyond your home Wi-Fi put the relay behind HTTPS.
+
+## Guard rails
+
+- **No open relay by accident.** Without `MOCK=1`, the relay refuses to start when it listens on the network (`HOST` other than loopback) and `MUSE_SECRET` is unset, unless `ALLOW_OPEN=1`. Otherwise anyone on the Wi-Fi could spend your API credit.
+- **Limits:** at most `MAX_CONCURRENT` requests at once and `MAX_PER_MINUTE` per minute (`429` beyond that). Bodies over 32 KB get `413`. History is capped at 16 turns and 4,000 characters, oldest dropped first.
+- **Time budget:** the watch waits 30 s. Each Claude attempt times out after 12 s, with one retry, so the relay answers within about 25 s. If the watch disconnects, the upstream call is aborted.
+- **Logging:** one line per request (method, path, status, latency, number of history turns). The relay never logs what was said.
+- History comes from the client and is untrusted. The model has no tools, and the system prompt tells it to stay in character even if earlier turns say otherwise.
 
 ## Develop
 
 ```sh
 npm run typecheck
-npm test          # node:test, uses the mock replier, no network
+npm test          # node:test: mock and stub clients, no network, no key
 ```
