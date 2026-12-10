@@ -1,0 +1,190 @@
+import SwiftUI
+import WatchKit
+
+/// What the character is doing right now. Each state has its own look and motion.
+enum CharacterState: String, CaseIterable {
+    case idle, listening, thinking, speaking, error
+}
+
+/// Drives the press → listen → think → speak loop.
+@MainActor
+final class AssistantModel: ObservableObject {
+    @Published private(set) var state: CharacterState = .idle
+    @Published private(set) var reply: String = ""
+    @Published private(set) var heard: String = ""
+    @Published private(set) var errorMessage: String = ""
+    /// Time of the last word boundary reported by the speech synthesizer.
+    @Published private(set) var lastWordAt: Date = .distantPast
+    @Published private(set) var isCharging = false
+    /// True when the system dictation sheet could not be presented directly,
+    /// so the view should rely on its `TextField` input instead.
+    @Published var needsTextFieldInput = false
+
+    /// When set (launch argument `-pinState <state>`), the character is frozen in
+    /// that state. Used for screenshots and design review.
+    let pinnedState: CharacterState?
+
+    private let settings: MuseSettings
+    private let speaker = Speaker()
+    private var history: [Turn] = []
+    private var errorResetTask: Task<Void, Never>?
+    private let maxHistoryTurns = 8
+
+    init(settings: MuseSettings) {
+        self.settings = settings
+        let args = UserDefaults.standard
+        pinnedState = args.string(forKey: "pinState").flatMap(CharacterState.init(rawValue:))
+        if let pinned = pinnedState {
+            state = pinned
+            reply = args.string(forKey: "demoReply") ?? ""
+            heard = args.string(forKey: "demoHeard") ?? ""
+            if pinned == .error { errorMessage = "Can't reach the relay." }
+        }
+
+        #if DEBUG
+        // Development hook: `-autoAsk "hello"` sends one question at launch, so the
+        // full relay round trip can be exercised in the simulator without typing.
+        if pinnedState == nil, let question = args.string(forKey: "autoAsk"), !question.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.submit(question) }
+        }
+        #endif
+
+        speaker.onWord = { [weak self] in self?.lastWordAt = Date() }
+        speaker.onFinish = { [weak self] in
+            guard let self = self, self.pinnedState == nil, self.state == .speaking else { return }
+            self.state = .idle
+        }
+    }
+
+    // MARK: Input
+
+    /// Tap on the character: open system dictation.
+    ///
+    /// watchOS8: `SFSpeechRecognizer` does not exist on watchOS, so we use the
+    /// system text input sheet (dictation / scribble / emoji) through
+    /// `WKExtension.visibleInterfaceController.presentTextInputController`, which
+    /// works on watchOS 8. If no interface controller is visible (it can be nil
+    /// under the SwiftUI lifecycle), the view's `TextField` is the fallback; on
+    /// watchOS a `TextField` tap opens the same system input sheet.
+    func startListening() {
+        guard pinnedState == nil else { return }
+        guard state != .thinking else { return }
+        speaker.stop()
+
+        guard let controller = WKExtension.shared().visibleInterfaceController else {
+            needsTextFieldInput = true
+            return
+        }
+
+        state = .listening
+        WKInterfaceDevice.current().play(.start)
+        controller.presentTextInputController(withSuggestions: nil, allowedInputMode: .plain) { [weak self] results in
+            let text = (results?.first as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if text.isEmpty {
+                    if self.state == .listening { self.state = .idle }
+                } else {
+                    self.submit(text)
+                }
+            }
+        }
+    }
+
+    /// Called by the `TextField` path when the user starts typing/dictating.
+    func beginTextFieldInput() {
+        guard pinnedState == nil, state != .thinking else { return }
+        speaker.stop()
+        state = .listening
+    }
+
+    func cancelListening() {
+        if state == .listening { state = .idle }
+    }
+
+    // MARK: Ask
+
+    func submit(_ rawText: String) {
+        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard pinnedState == nil, !text.isEmpty else {
+            cancelListening()
+            return
+        }
+        heard = text
+        errorResetTask?.cancel()
+        state = .thinking
+        WKInterfaceDevice.current().play(.click)
+
+        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let context = history
+        Task {
+            do {
+                let answer = try await client.ask(text, history: context)
+                self.remember(user: text, assistant: answer)
+                self.reply = answer
+                self.state = .speaking
+                self.lastWordAt = Date()
+                WKInterfaceDevice.current().play(.success)
+                self.speaker.speak(answer, voiceIdentifier: self.settings.voiceIdentifier)
+            } catch {
+                self.showError(error)
+            }
+        }
+    }
+
+    func clearConversation() {
+        history.removeAll()
+        reply = ""
+        heard = ""
+    }
+
+    func previewVoice() {
+        speaker.speak("Hi, I'm \(settings.displayName).", voiceIdentifier: settings.voiceIdentifier)
+    }
+
+    private func remember(user: String, assistant: String) {
+        history.append(Turn(role: .user, content: user))
+        history.append(Turn(role: .assistant, content: assistant))
+        if history.count > maxHistoryTurns * 2 {
+            history.removeFirst(history.count - maxHistoryTurns * 2)
+        }
+    }
+
+    private func showError(_ error: Error) {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .timedOut:
+                errorMessage = "Can't reach the relay."
+            case .appTransportSecurityRequiresSecureConnection:
+                errorMessage = "Relay must use HTTPS in this build."
+            default:
+                errorMessage = urlError.localizedDescription
+            }
+        } else {
+            errorMessage = error.localizedDescription
+        }
+        state = .error
+        WKInterfaceDevice.current().play(.failure)
+        errorResetTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled, let self = self, self.state == .error else { return }
+            self.state = .idle
+        }
+    }
+
+    // MARK: Charging reaction
+
+    func startBatteryMonitoring() {
+        WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
+        refreshBattery()
+    }
+
+    func refreshBattery() {
+        let batteryState = WKInterfaceDevice.current().batteryState
+        let charging = batteryState == .charging || batteryState == .full
+        if charging && !isCharging && pinnedState == nil {
+            WKInterfaceDevice.current().play(.notification)
+        }
+        isCharging = charging
+    }
+}

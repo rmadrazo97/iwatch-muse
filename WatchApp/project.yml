@@ -1,0 +1,56 @@
+# XcodeGen spec for the iwatch-muse watch app.
+# Regenerate the project with:  cd WatchApp && xcodegen generate
+#
+# Target: Apple Watch Series 3 on watchOS 8.8.x (32-bit armv7k).
+# The committed deployment target is 8.0 on purpose. Building armv7k for watchOS 8
+# needs Xcode 26.x; Xcode 27 only accepts watchOS 9.0+ and arm64/arm64_32
+# (see README "Building").
+name: Muse
+options:
+  bundleIdPrefix: io.github.rmadrazo97.iwatchmuse
+  deploymentTarget:
+    watchOS: "8.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    WATCHOS_DEPLOYMENT_TARGET: "8.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set your own team in Xcode (Signing & Capabilities) or here.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Muse:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Muse
+    settings:
+      base:
+        PRODUCT_NAME: Muse
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rmadrazo97.iwatchmuse.watchkitapp
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "4"
+        INFOPLIST_KEY_CFBundleDisplayName: Muse
+        # Single-target, watch-only app (no iPhone companion).
+        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        ENABLE_PREVIEWS: YES
+      configs:
+        # Development only: lets the watch talk plain HTTP to a relay on your LAN
+        # (e.g. http://192.168.1.20:8787). Release builds keep full ATS (HTTPS only).
+        Debug:
+          INFOPLIST_FILE: Config/Info-Debug.plist
+          GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Muse:
+    build:
+      targets:
+        Muse: all
+    run:
+      config: Debug
+    archive:
+      config: Release

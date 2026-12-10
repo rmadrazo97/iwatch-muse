@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+WatchApp/build/
+build/
+*.ipa
+*.xcarchive
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# Local scratch
+.sim-udid-tmp

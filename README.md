@@ -2,29 +2,133 @@
 
 An open-source AI voice assistant for old Apple Watches, starting with the **Series 3** (watchOS 8).
 
-Press, speak, and get an answer read aloud on your wrist, plus a few big control buttons. The watch stays a thin client: it captures your voice, sends it over HTTPS to a small relay server you run, and plays back the reply. All the intelligence lives on the relay, so the watch never needs updating.
+The character *is* the interface. A small animated blob lives on your watch face. You tap it and talk, and it listens, thinks and answers out loud. The watch stays a thin client: it captures your words, sends them over HTTPS to a small relay server you run, and speaks the reply. All the intelligence lives on the relay, so the watch never needs updating.
 
-> Status: early setup. Nothing to install yet.
+> Status: **proof of concept.** It builds and runs in the watchOS simulator. A real Series 3 build needs Xcode 26.x (see [Building](#building-the-watch-app)).
+
+| idle | listening | thinking | speaking | error |
+|---|---|---|---|---|
+| ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
 
 ## Why
 
-Apple Watch Series 3 is stuck on watchOS 8 and no current AI app supports it. This project gives old watches a second life as a personal AI pendant or control panel, installed directly from Xcode (no App Store).
+Apple Watch Series 3 is stuck on watchOS 8 and no current AI app supports it. This project gives old watches a second life as a personal AI pendant, installed directly from Xcode (no App Store).
 
-## Plan
+## What's in the POC
 
-- **Watch app**: watch-only SwiftUI app, minimum watchOS 8.0, 32-bit `armv7k` build for Series 3.
-  - Voice in: system dictation, or audio recorded and transcribed on the relay.
-  - Voice out: `AVSpeechSynthesizer`, plus the reply as text and a haptic tap.
-  - Networking: plain HTTPS (`URLSession`); streamed replies via `URLSession.bytes`.
-- **Relay**: a small server that holds your API key, calls the AI model, and returns short replies the watch can speak.
-- **Shortcut fallback**: a no-code Apple Shortcut (Dictate → relay → Speak) for quick testing.
+```
+WatchApp/   watch-only SwiftUI app (XcodeGen project.yml + generated Muse.xcodeproj)
+relay/      tiny Node/TypeScript server: POST /ask -> Claude -> { reply }
+docs/       screenshots
+```
 
-## Requirements (expected)
+### The character
 
-- Apple Watch Series 3 on watchOS 8.8.2
-- An iPhone that can pair with it (likely iOS 16 or earlier)
-- A Mac on macOS 26 with **Xcode 26.x** (Xcode 27 can't target watchOS 8 or `armv7k`)
+An original design: a soft jelly blob with a round face, drawn only with SwiftUI shapes (no image assets). Its default name is **Pip**. In Settings you can rename it, pick a voice and choose a look (Mint, Peach or Lilac).
+
+| State | What it does |
+|---|---|
+| idle | breathes gently, sways and blinks every few seconds |
+| listening | eyes go wide, mouth makes a little "o", sound rings ripple out |
+| thinking | eyes look up to the side, three dots circle over its head |
+| speaking | bounces, and the mouth opens on each word the voice speaks |
+| error | turns grey, frowns, shivers and gets a drop of sweat |
+
+On the charger it shows a lightning bolt and gives a little haptic tap.
+
+### The loop
+
+1. Tap the character. The system dictation sheet opens (or tap the **Ask Pip…** field below it, which opens the same sheet).
+2. The watch sends `POST {relayURL}/ask` with `{ "text": "...", "history": [...] }`.
+3. The relay asks Claude (`claude-haiku-5-5` by default) and returns `{ "reply": "..." }`.
+4. The watch speaks the reply with `AVSpeechSynthesizer`, shows it under the character and taps your wrist. Scroll the reply with the Digital Crown.
+
+### watchOS 8 choices
+
+The app targets **watchOS 8.0** and only uses APIs that exist there. Each deliberate choice is marked in the code with a `// watchOS8:` comment:
+
+- `NavigationView`, not `NavigationStack` (watchOS 9).
+- `ObservableObject` + `@Published`, not the `@Observable` macro (watchOS 10).
+- System dictation through `WKExtension…presentTextInputController` with a `TextField` fallback. `SFSpeechRecognizer` doesn't exist on watchOS.
+- Plain HTTPS request/response via `URLSession`. No WebSockets: TN3135 only allows low-level networking on watchOS for audio-streaming apps.
+- `TimelineView(.animation(minimumInterval:paused:))` (watchOS 8) for the animation, capped at 20 fps for the Series 3.
+- `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
+- `Locale.languageCode` (its replacement is watchOS 9+).
+
+The sources are type-checked against `arm64-apple-watchos8.0-simulator`, `arm64_32-apple-watchos8.0` and `armv7k-apple-watchos8.0` with `swiftc -typecheck`, which reports any API newer than watchOS 8.
+
+## Requirements
+
+- Apple Watch Series 3 on watchOS 8.8.x, paired to an iPhone (iOS 16 or earlier)
+- A Mac with **Xcode 26.x** for the device build (Xcode 27 can't target watchOS 8 or `armv7k`)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) if you change `project.yml` (`brew install xcodegen`)
+- Node.js 22.18 or newer for the relay
 - A free Apple Account (reinstall every 7 days) or the paid Apple Developer Program
+
+## Building the watch app
+
+The generated `WatchApp/Muse.xcodeproj` is committed. If you edit `WatchApp/project.yml`, regenerate it:
+
+```sh
+cd WatchApp
+xcodegen generate
+```
+
+### On a Series 3 (Xcode 26.x)
+
+1. Open `WatchApp/Muse.xcodeproj` in Xcode 26.x.
+2. In the **Muse** target, under *Signing & Capabilities*, pick your team. Change the bundle identifier if Xcode says it's taken.
+3. Plug in the iPhone the watch is paired with, unlock both, and enable Developer Mode on the watch if it asks (Settings → Privacy & Security).
+4. Choose the watch as the run destination and press Run. The first install can take several minutes over the phone.
+5. On the watch, open **Muse** → scroll down → **Settings**, and set the relay URL (see below).
+
+The project leaves `ARCHS` at Xcode's standard value. With a watchOS 8.0 deployment target, that standard value includes `armv7k`. If your Xcode build doesn't include `armv7k`, add it under *Build Settings → Architectures*.
+
+### In the simulator (any recent Xcode)
+
+Xcode 27 only accepts watchOS 9.0+, so override the deployment target on the command line. Don't change it in `project.yml`:
+
+```sh
+cd WatchApp
+xcodebuild -project Muse.xcodeproj -scheme Muse -sdk watchsimulator \
+  -derivedDataPath build WATCHOS_DEPLOYMENT_TARGET=9.0 build
+```
+
+Or set *Minimum Deployments* to 9.0 locally in Xcode and don't commit that change.
+
+Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simctl launch … -pinState thinking`):
+
+| Argument | Effect |
+|---|---|
+| `-pinState idle\|listening\|thinking\|speaking\|error` | freeze the character in one state (for screenshots and design work) |
+| `-demoReply "…"`, `-demoHeard "…"` | sample texts shown with `-pinState` |
+| `-relayURL http://…` | override the relay URL without opening Settings |
+| `-autoAsk "hello"` | Debug builds only: send one question at launch |
+
+## Running the relay
+
+```sh
+cd relay
+npm install
+MOCK=1 npm start                       # canned replies, no API key needed
+ANTHROPIC_API_KEY=sk-... npm start      # real replies from Claude
+```
+
+The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.20:8787`. Details, options and the shared secret are in [relay/README.md](relay/README.md).
+
+### Reaching the relay from the watch
+
+- Put the Mac (or whatever runs the relay) and the watch/iPhone on the **same Wi-Fi**.
+- Use the Mac's **LAN IP**, not `localhost`. The relay listens on `0.0.0.0:8787` and logs the LAN address at startup.
+- **HTTPS and ATS.** watchOS blocks plain HTTP by default (App Transport Security). For development only, the **Debug** configuration merges `WatchApp/Config/Info-Debug.plist`, which sets `NSAllowsLocalNetworking`. That lets the app reach `http://<LAN IP>:8787` (tested in the simulator). **Release** builds have no ATS exception and need an `https://` relay, e.g. behind a reverse proxy or a tunnel such as Cloudflare Tunnel or Tailscale Funnel.
+- If the relay is reachable from the internet, set `MUSE_SECRET` and enter the same value in the watch's Settings.
+
+## Not verified yet
+
+- Install and run on a real Series 3 (watchOS 8.8.x, `armv7k`): no Xcode 26 on the build Mac.
+- The dictation sheet opened from the character tap on watchOS 8 (the `TextField` fallback is there in case `visibleInterfaceController` is nil under the SwiftUI lifecycle).
+- Speech volume and quality through the Series 3 speaker, and which voices watchOS 8 offers.
+- Real Claude replies through the relay (only mock mode was exercised so far).
 
 ## License
 
