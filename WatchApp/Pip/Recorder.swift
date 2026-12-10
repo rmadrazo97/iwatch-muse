@@ -3,7 +3,7 @@ import os
 
 /// Recorder diagnostics: levels and outcomes only, never audio or words.
 /// Read with `log stream --predicate 'subsystem == "io.github.rmadrazo97.iwatchmuse"'`.
-let museLog = Logger(subsystem: "io.github.rmadrazo97.iwatchmuse", category: "voice")
+let pipLog = Logger(subsystem: "io.github.rmadrazo97.iwatchmuse", category: "voice")
 
 /// Shared between `Recorder` and `Speaker` so a late speech callback never
 /// deactivates the audio session while the microphone is recording.
@@ -153,7 +153,7 @@ final class Recorder: NSObject {
         // speech (quiet voice, odd microphone); very short taps are dropped. A
         // timeout with something above the room noise is sent too: the relay
         // answers "I didn't catch that" for silence, without asking Claude.
-        museLog.info("recording ended: userStopped=\(userStopped) speech=\(self.heardSpeech) elapsed=\(elapsed, format: .fixed(precision: 1))s floor=\(self.noiseFloor, format: .fixed(precision: 1))dB peak=\(self.peakLevel, format: .fixed(precision: 1))dB")
+        pipLog.info("recording ended: userStopped=\(userStopped) speech=\(self.heardSpeech) elapsed=\(elapsed, format: .fixed(precision: 1))s floor=\(self.noiseFloor, format: .fixed(precision: 1))dB peak=\(self.peakLevel, format: .fixed(precision: 1))dB")
         if heardSpeech || (userStopped && elapsed >= 0.6) || (!userStopped && maybeSpeech) {
             done?(.finished(url))
         } else {

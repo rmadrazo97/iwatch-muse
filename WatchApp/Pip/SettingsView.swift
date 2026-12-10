@@ -2,12 +2,12 @@ import SwiftUI
 import AVFoundation
 
 struct SettingsView: View {
-    @EnvironmentObject private var settings: MuseSettings
+    @EnvironmentObject private var settings: PipSettings
     @EnvironmentObject private var assistant: AssistantModel
     @EnvironmentObject private var pets: PetStore
     @State private var showsPetPicker = false
 
-    private let voices = MuseSettings.availableVoices()
+    private let voices = PipSettings.availableVoices()
     /// Natural voices offered by the relay (loaded when Settings opens).
     @State private var relayVoices: [RelayVoice] = []
     @State private var relayVoiceStatus = "Loading voices…"
@@ -29,7 +29,7 @@ struct SettingsView: View {
                     ForEach(relayVoices) { voice in
                         Text(voice.name).tag(voice.id)
                     }
-                    Text("Watch voice").tag(MuseSettings.deviceVoice)
+                    Text("Watch voice").tag(PipSettings.deviceVoice)
                 }
                 if relayVoices.isEmpty {
                     Text(relayVoiceStatus).font(.footnote).foregroundColor(.secondary)
@@ -48,7 +48,7 @@ struct SettingsView: View {
             }
 
             Section(header: Text("Relay"),
-                    footer: Text("Example: http://192.168.1.20:8787 (dev) or https://muse.example.com")) {
+                    footer: Text("Example: http://192.168.1.20:8787 (dev) or https://pip.example.com")) {
                 TextField("Relay URL", text: $settings.relayURL)
                 SecureField("Shared secret (optional)", text: $settings.relaySecret)
             }

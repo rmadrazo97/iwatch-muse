@@ -112,7 +112,7 @@ struct RelayClient {
     /// JSON); the relay transcribes it and answers `{ transcript, reply }`.
     func askAudio(fileURL: URL, history: [Turn], voice: String) async throws -> (transcript: String, answer: Answer) {
         let audio = try Data(contentsOf: fileURL)
-        let boundary = "muse-\(UUID().uuidString)"
+        let boundary = "pip-\(UUID().uuidString)"
         var body = Data()
         func append(_ string: String) { body.append(Data(string.utf8)) }
         append("--\(boundary)\r\n")
@@ -195,7 +195,7 @@ struct RelayClient {
         request.httpMethod = "POST"
         request.timeoutInterval = 30
         if !secret.isEmpty {
-            request.setValue(secret, forHTTPHeaderField: "X-Muse-Secret")
+            request.setValue(secret, forHTTPHeaderField: "X-Pip-Secret")
         }
         return request
     }

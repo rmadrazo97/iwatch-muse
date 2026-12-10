@@ -8,7 +8,7 @@ import WatchKit
 /// `TextField` (which opens the system dictation / scribble sheet) are all
 /// watchOS 7/8 APIs.
 struct PetPickerView: View {
-    @EnvironmentObject private var settings: MuseSettings
+    @EnvironmentObject private var settings: PipSettings
     @EnvironmentObject private var pets: PetStore
     /// Called after the pet is chosen and named.
     var onDone: () -> Void = {}

@@ -5,7 +5,7 @@ import AVFoundation
 ///
 /// watchOS8: plain `ObservableObject` + `@Published`, not the `@Observable`
 /// macro (watchOS 10+).
-final class MuseSettings: ObservableObject {
+final class PipSettings: ObservableObject {
     private enum Key {
         static let relayURL = "relayURL"
         static let name = "characterName"
@@ -29,7 +29,7 @@ final class MuseSettings: ObservableObject {
     /// Natural voice made by the relay: a relay voice id, "" for the relay's
     /// default, or `deviceVoice` for the watch's own voice.
     @Published var relayVoice: String { didSet { defaults.set(relayVoice, forKey: Key.relayVoice) } }
-    /// Optional shared secret sent as `X-Muse-Secret`. Empty means none.
+    /// Optional shared secret sent as `X-Pip-Secret`. Empty means none.
     @Published var relaySecret: String { didSet { defaults.set(relaySecret, forKey: Key.secret) } }
 
     init(defaults: UserDefaults = .standard) {

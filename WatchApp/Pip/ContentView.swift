@@ -3,7 +3,7 @@ import Combine
 import WatchKit
 
 struct ContentView: View {
-    @EnvironmentObject private var settings: MuseSettings
+    @EnvironmentObject private var settings: PipSettings
     @EnvironmentObject private var assistant: AssistantModel
     @EnvironmentObject private var pets: PetStore
     @State private var typed = ""

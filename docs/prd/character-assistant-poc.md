@@ -31,7 +31,7 @@ In:
 - Input through the system text input sheet (dictation/scribble) opened from a tap on the character, with a `TextField` fallback.
 - `POST {relayURL}/ask` over `URLSession`; the reply is spoken (`AVSpeechSynthesizer`), shown as text (Digital Crown scrolls it) and paired with a haptic.
 - Settings in `UserDefaults`: relay URL, name, voice, look, shared secret.
-- Relay (`relay/`): Node ≥ 22.18 TypeScript, `POST /ask` → Claude (`claude-haiku-5-5`, configurable), `MOCK=1`, optional `MUSE_SECRET`, tests, CI.
+- Relay (`relay/`): Node ≥ 22.18 TypeScript, `POST /ask` → Claude (`claude-haiku-5-5`, configurable), `MOCK=1`, optional `PIP_SECRET`, tests, CI.
 - Docs: root README, `relay/README.md`, simulator screenshots.
 
 Non-goals (this POC):
@@ -45,13 +45,13 @@ Non-goals (this POC):
 
 | Component | File(s) |
 |---|---|
-| App entry, navigation | `WatchApp/Muse/MuseApp.swift` |
-| State machine (listen → ask → speak, errors, charging) | `WatchApp/Muse/AssistantModel.swift` |
-| Character drawing and animation | `WatchApp/Muse/CharacterView.swift` |
-| Main screen | `WatchApp/Muse/ContentView.swift` |
-| Settings model / screen | `WatchApp/Muse/MuseSettings.swift`, `SettingsView.swift` |
-| Relay HTTP client | `WatchApp/Muse/RelayClient.swift` |
-| Speech output | `WatchApp/Muse/Speaker.swift` |
+| App entry, navigation | `WatchApp/Pip/PipApp.swift` |
+| State machine (listen → ask → speak, errors, charging) | `WatchApp/Pip/AssistantModel.swift` |
+| Character drawing and animation | `WatchApp/Pip/CharacterView.swift` |
+| Main screen | `WatchApp/Pip/ContentView.swift` |
+| Settings model / screen | `WatchApp/Pip/PipSettings.swift`, `SettingsView.swift` |
+| Relay HTTP client | `WatchApp/Pip/RelayClient.swift` |
+| Speech output | `WatchApp/Pip/Speaker.swift` |
 | Project spec, Debug-only ATS exception | `WatchApp/project.yml`, `WatchApp/Config/Info-Debug.plist` |
 | Relay core / entry / tests | `relay/src/relay.ts`, `relay/src/server.ts`, `relay/test/relay.test.ts` |
 | CI | `.github/workflows/relay.yml` |
@@ -63,7 +63,7 @@ No database. Watch: five `UserDefaults` keys (`relayURL`, `characterName`, `voic
 ## 7. API contract
 
 `POST /ask`, JSON body `{ "text": string (1..1000 chars), "history": [{ "role": "user"|"assistant", "content": string }] }`.
-- Optional header `X-Muse-Secret` (required when the relay has `MUSE_SECRET`).
+- Optional header `X-Pip-Secret` (required when the relay has `PIP_SECRET`).
 - 200 `{ "reply": string }` — one or two plain spoken sentences.
 - Errors `{ "error": string }` with 400 (bad body), 401 (secret), 404, 405, 413 (body > 32 KB or text too long; delivered as JSON with `Connection: close`), 429 (more than `MAX_CONCURRENT` in flight or `MAX_PER_MINUTE` per minute), 500, 502/503 (upstream). The `error` string is short plain text with no markdown, safe to show on the watch.
 - The watch enforces the same limits before sending: text and each history turn are clamped to 1,000 characters, and only one question can be in flight at a time.
@@ -76,7 +76,7 @@ The relay sanitizes history (known roles only, merged repeats, starts on user an
 
 - `ANTHROPIC_API_KEY` lives only in the relay's environment; `.env` is git-ignored and `.env.example` has no values.
 - The shared secret is compared in constant time. The relay logs no user text.
-- **No open relay by default.** The relay binds `127.0.0.1` by default; `HOST=0.0.0.0` lets a watch reach it on the LAN. Outside mock mode it refuses to start unless `MUSE_SECRET` is set, `HOST` is loopback, or `ALLOW_OPEN=1` is set explicitly. Concurrency and per-minute caps limit cost exposure.
+- **No open relay by default.** The relay binds `127.0.0.1` by default; `HOST=0.0.0.0` lets a watch reach it on the LAN. Outside mock mode it refuses to start unless `PIP_SECRET` is set, `HOST` is loopback, or `ALLOW_OPEN=1` is set explicitly. Concurrency and per-minute caps limit cost exposure.
 - ATS: the Debug configuration adds `NSAllowsLocalNetworking` (plain HTTP to local hostnames). Release has no exception, so hostnames need HTTPS. **ATS does not cover bare IP addresses.** A Release build reached `http://<LAN IP>` in the watchOS 27.2 simulator, so traffic to an IP is plain HTTP in any configuration. The README warns that the questions, replies and secret are readable on that network.
 
 ## 9. Platform constraints
@@ -110,10 +110,10 @@ Out of scope for the POC: there's no golden set yet. A small spoken-style eval (
 - AC4. In the simulator, against `MOCK=1` at the Mac's LAN IP over HTTP (Debug): a question goes thinking → speaking, shows the reply on the first screen, then returns to idle. With the relay down, the error look appears and returns to idle.
 - AC5. Tapping the character opens the system input sheet (simulator, `-autoListen YES`). With `-forceTextFieldFallback YES` the status line turns yellow and points at the text field.
 - AC6. Relay `npm run typecheck` and `npm test` pass locally and in CI.
-- AC7. With `MUSE_SECRET` set, requests without the right `X-Muse-Secret` get 401.
+- AC7. With `PIP_SECRET` set, requests without the right `X-Pip-Secret` get 401.
 - AC8. No Meta/Muse SDKs, accounts, endpoints, assets or Meta product names appear in code (Swift, TypeScript, project files) or in user-facing docs. The only exceptions are the boundary statements in this PRD (§2, §4 non-goals). No secrets are committed.
 - AC10. Relay unit tests with a stub client cover: the request parameters (model, effort, max_tokens, system prompt, abort signal), refusal → canned line, empty → fallback, truncated → last full sentence, markdown stripping, and upstream errors → 502/503 with safe messages. Further tests cover the 32 KB JSON 413, 429 limits, plain-text errors, one log line per request without user text, and the total history cap.
-- AC11. A non-mock relay on `0.0.0.0` without `MUSE_SECRET` and without `ALLOW_OPEN=1` exits with an explanation.
+- AC11. A non-mock relay on `0.0.0.0` without `PIP_SECRET` and without `ALLOW_OPEN=1` exits with an explanation.
 - AC12. A Release-configuration simulator build is checked against `http://<LAN IP>`, and §8 and the README describe what ATS actually does (result: allowed, because ATS doesn't cover IP addresses).
 - AC9. The README explains how to build in the simulator and on a Series 3 with Xcode 26, how to run the relay, and how to reach it from the watch (LAN IP, Debug-only ATS), and it lists what is unverified.
 
@@ -137,7 +137,7 @@ Phase 3 checked these against the code, the build and the watchOS 27.2 simulator
 
 ## 16. Open questions
 
-- Q1. Should the watch display name and code identifiers that say "Muse" (app name, `X-Muse-Secret`, `MUSE_SECRET`) be renamed to avoid confusion with Meta's product, given the owner kept "iwatch-muse" as the product name? Default: keep them; they come from the owner's chosen name, and none refers to Meta.
+- Q1. Should the watch display name and code identifiers that say "Muse" (app name, `X-Pip-Secret`, `PIP_SECRET`) be renamed to avoid confusion with Meta's product, given the owner kept "iwatch-muse" as the product name? Default: keep them; they come from the owner's chosen name, and none refers to Meta.
 - Q2. License (owner: TBD).
 
 ## 17. Change map (PRD review swarm, 2 reviewers)

@@ -30,7 +30,7 @@ final class AssistantModel: ObservableObject {
     /// that state. Used for screenshots and design review.
     let pinnedState: CharacterState?
 
-    private let settings: MuseSettings
+    private let settings: PipSettings
     private let speaker = Speaker()
     private let recorder = Recorder()
     private var history: [Turn] = []
@@ -42,7 +42,7 @@ final class AssistantModel: ObservableObject {
     /// Debug: behave as if no interface controller can present dictation.
     private var forceTextFieldFallback = false
 
-    init(settings: MuseSettings) {
+    init(settings: PipSettings) {
         self.settings = settings
         let args = UserDefaults.standard
         pinnedState = args.string(forKey: "pinState").flatMap(CharacterState.init(rawValue:))
@@ -97,7 +97,7 @@ final class AssistantModel: ObservableObject {
         errorResetTask?.cancel()
         needsTextFieldInput = false
         Recorder.requestPermission { [weak self] granted in
-            museLog.info("microphone permission: \(granted)")
+            pipLog.info("microphone permission: \(granted)")
             guard let self = self, self.state != .thinking else { return }
             guard granted else {
                 // No microphone access: fall back to the system dictation sheet.
@@ -111,7 +111,7 @@ final class AssistantModel: ObservableObject {
                 let client = self.settings.relayClient()
                 Task { await client.warmUp() }
             } catch {
-                museLog.error("recording failed to start: \(error.localizedDescription, privacy: .public)")
+                pipLog.error("recording failed to start: \(error.localizedDescription, privacy: .public)")
                 self.showError(error)
             }
         }
@@ -250,10 +250,10 @@ final class AssistantModel: ObservableObject {
         // (or if the clip won't play).
         if let audio = answer.audio,
            let duration = speaker.play(audio, fallbackText: answer.reply, voiceIdentifier: settings.voiceIdentifier) {
-            museLog.info("playing relay voice: \(audio.count) bytes, \(duration, format: .fixed(precision: 1))s")
+            pipLog.info("playing relay voice: \(audio.count) bytes, \(duration, format: .fixed(precision: 1))s")
             scheduleSpeakingTimeout(seconds: duration + 3)
         } else {
-            museLog.info("speaking on-device (relay audio: \(answer.audio?.count ?? 0) bytes)")
+            pipLog.info("speaking on-device (relay audio: \(answer.audio?.count ?? 0) bytes)")
             if answer.audio == nil { speaker.speak(answer.reply, voiceIdentifier: settings.voiceIdentifier) }
             scheduleSpeakingTimeout(for: answer.reply)
         }
@@ -268,7 +268,7 @@ final class AssistantModel: ObservableObject {
     /// Settings "Test voice": the relay voice if one is picked, else the watch's own.
     func previewVoice() {
         let line = "Hi, I'm \(settings.displayName). Nice to meet you!"
-        guard settings.relayVoice != MuseSettings.deviceVoice else {
+        guard settings.relayVoice != PipSettings.deviceVoice else {
             speaker.speak(line, voiceIdentifier: settings.voiceIdentifier)
             return
         }

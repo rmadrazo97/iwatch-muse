@@ -3,13 +3,13 @@ import SwiftUI
 // watchOS8: SwiftUI `App` lifecycle (watchOS 7+). We use `WKExtension` elsewhere,
 // not `WKApplication`, and no WidgetKit complications (watchOS 9+).
 @main
-struct MuseApp: App {
-    @StateObject private var settings: MuseSettings
+struct PipApp: App {
+    @StateObject private var settings: PipSettings
     @StateObject private var assistant: AssistantModel
     @StateObject private var pets = PetStore()
 
     init() {
-        let settings = MuseSettings()
+        let settings = PipSettings()
         _settings = StateObject(wrappedValue: settings)
         _assistant = StateObject(wrappedValue: AssistantModel(settings: settings))
     }
@@ -29,7 +29,7 @@ struct MuseApp: App {
 
 /// First run: pick and name a pet. After that: the assistant.
 struct RootView: View {
-    @EnvironmentObject private var settings: MuseSettings
+    @EnvironmentObject private var settings: PipSettings
 
     var body: some View {
         if settings.petID == nil {
