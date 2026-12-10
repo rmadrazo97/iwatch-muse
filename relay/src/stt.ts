@@ -206,6 +206,8 @@ export function parakeetTranscriber(opts: ParakeetOptions): Transcriber {
       stdio: ["pipe", "pipe", "pipe"],
     });
     child = proc;
+    // A write racing the worker's exit must not crash the relay; the exit handler reports it.
+    proc.stdin.on("error", () => {});
     let lastStderr = "";
     createInterface({ input: proc.stderr }).on("line", (line) => {
       if (line.trim()) lastStderr = line.trim().slice(0, 300);
