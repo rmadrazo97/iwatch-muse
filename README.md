@@ -40,10 +40,10 @@ Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40 mm).
 - **Claude replies.** The relay asks Claude for a short, spoken-style answer, in the voice and personality of your pet and using the name you gave it.
 - **A natural voice.** The relay speaks the reply with **Kokoro**, a small local text-to-speech model, and the watch plays it while the pet's mouth follows along. Each pet has its own voice. If there's no clip (other languages, or no voice set up), the watch uses its built-in voice.
 - **Crown spin.** Turn the Digital Crown to spin your pet around on a six-view turntable.
-- **Typing and quick prompts.** Menu → Talk has the system dictation/scribble sheet, a text field and one-tap quick prompts.
+- **Typing fallback.** Long-press the pet for the system dictation/scribble sheet, or use the text field.
 - **Built for watchOS 8.** Only APIs that exist on watchOS 8 are used, and the animation is capped at 20 fps for the Series 3.
 - **Works offline-ish.** Without the relay, each pet falls back to a SwiftUI-drawn jelly blob in its colours, and the watch tells you it can't reach the relay.
-- **A menu and real Settings.** Hold the pet (or press ⋯) for Talk, History, My pet and Settings. Settings has a screen per topic: pet, voice (speed, text-only replies, a test phrase), replies (length, text size), feel (haptics, wrist raise, shake), quick prompts, connection (relay URL, a hidden secret, *Test connection*, app version) and reset.
+- **A menu and real Settings.** Hold the pet (or press ⋯) for Talk, History, My pet and Settings. Typing, the dictation/scribble sheet and one-tap quick prompts now live in Menu → Talk. Settings has a screen per topic: pet, voice (speed, text-only replies, a test phrase), replies (length, text size), feel (haptics, wrist raise, shake), quick prompts, connection (relay URL, a hidden secret, *Test connection*, app version) and reset.
 - **History.** The last 20 questions and answers stay on the watch (text only). Tap one to read it, play it again or ask again.
 - **A pet with moods.** It says hello when you open the app, bounces when you tap it, dozes off when you leave it alone, wakes up when you raise your wrist and gets dizzy when you shake it (shake is off by default).
 

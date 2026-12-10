@@ -249,11 +249,15 @@ struct ConnectionSettingsView: View {
                     Spacer()
                     Text(settings.hasSecret ? "Set" : "Not set").foregroundColor(.secondary)
                 }
+                // Saved as soon as the input sheet closes with something in it; the field
+                // then empties again, so the secret is never on screen.
                 SecureField(settings.hasSecret ? "Replace secret" : "Enter secret", text: $newSecret)
-                    .onSubmit {
-                        let trimmed = newSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .onChange(of: newSecret) { value in
+                        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmed.isEmpty else { return }
+                        settings.relaySecret = trimmed
                         newSecret = ""
-                        if !trimmed.isEmpty { settings.relaySecret = trimmed }
+                        Haptics.play(.success)
                     }
                 if settings.hasSecret {
                     Button("Remove secret", role: .destructive) { settings.relaySecret = "" }

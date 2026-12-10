@@ -419,7 +419,8 @@ final class AssistantModel: ObservableObject {
     /// The app opened, or the wrist came up (Settings → Feel → Wrist raise).
     func greet(firstTime: Bool) {
         guard pinnedState == nil, state == .idle, bubble == nil else { return }
-        let wasSleepy = isSleepy
+        // The idle timer doesn't run while the wrist is down, so judge the nap by the clock.
+        let wasSleepy = isSleepy || Date().timeIntervalSince(lastActivity) > sleepAfter
         noteActivity()
         if !firstTime && !wasSleepy { return }
         let hour = Calendar.current.component(.hour, from: Date())

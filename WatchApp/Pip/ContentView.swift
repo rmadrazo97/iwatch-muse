@@ -249,7 +249,8 @@ struct RoundButton: View {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(tint)
-                .frame(width: 40, height: 32)
+                // Three fit side by side on a 38 mm Series 3 (136 points wide).
+                .frame(width: 36, height: 32)
         }
         .buttonStyle(.plain)
         .background(Capsule().fill(Color.white.opacity(0.15)))
