@@ -121,7 +121,8 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 cd relay
 npm install
 MOCK=1 npm start                       # canned replies, no API key needed
-ANTHROPIC_API_KEY=sk-... MUSE_SECRET=pick-something npm start   # real replies from Claude
+export MUSE_SECRET=$(openssl rand -hex 16); echo "$MUSE_SECRET"   # enter this in the watch's Settings
+ANTHROPIC_API_KEY=sk-... npm start                                  # real replies from Claude
 ```
 
 The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.20:8787`. Details, options and the shared secret are in [relay/README.md](relay/README.md).

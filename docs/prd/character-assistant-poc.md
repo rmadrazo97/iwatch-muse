@@ -111,7 +111,7 @@ Out of scope for the POC: there's no golden set yet. A small spoken-style eval (
 - AC5. Tapping the character opens the system input sheet (simulator, `-autoListen YES`). With `-forceTextFieldFallback YES` the status line turns yellow and points at the text field.
 - AC6. Relay `npm run typecheck` and `npm test` pass locally and in CI.
 - AC7. With `MUSE_SECRET` set, requests without the right `X-Muse-Secret` get 401.
-- AC8. No Meta/Muse SDKs, accounts, endpoints, assets or Meta product names appear in code or docs; no secrets are committed.
+- AC8. No Meta/Muse SDKs, accounts, endpoints, assets or Meta product names appear in code (Swift, TypeScript, project files) or in user-facing docs. The only exceptions are the boundary statements in this PRD (§2, §4 non-goals). No secrets are committed.
 - AC10. Relay unit tests with a stub client cover: the request parameters (model, effort, max_tokens, system prompt, abort signal), refusal → canned line, empty → fallback, truncated → last full sentence, markdown stripping, and upstream errors → 502/503 with safe messages. Further tests cover the 32 KB JSON 413, 429 limits, plain-text errors, one log line per request without user text, and the total history cap.
 - AC11. A non-mock relay on `0.0.0.0` without `MUSE_SECRET` and without `ALLOW_OPEN=1` exits with an explanation.
 - AC12. A Release-configuration simulator build is checked against `http://<LAN IP>`, and §8 and the README describe what ATS actually does (result: allowed, because ATS doesn't cover IP addresses).
@@ -133,7 +133,7 @@ Phase 3 checked these against the code, the build and the watchOS 27.2 simulator
 - A6. `TimelineView(.animation(minimumInterval:paused:))` is watchOS 8.0+. **Confirmed** by typecheck at 8.0.
 - A7. `@anthropic-ai/sdk` 1.19 accepts `output_config.effort` for `claude-haiku-5-5` and exposes the typed error classes used. **Confirmed** by the types (`tsc`) and stub tests. No live API call was made because no key was available.
 - A8. Node ≥ 22.18 runs `.ts` files with type stripping (no build step), locally and on the CI runner. **Confirmed** locally on Node 24; on CI, see PR checks.
-- A9. No code, doc or dependency references Meta/Muse services. **Confirmed** by grep (no Meta, Charm or Gadgets matches).
+- A9. No code, doc or dependency references Meta/Muse services. **Confirmed**: `git grep -niE 'meta|charm|gadget'` finds no code or dependency matches. The only hits are this PRD's boundary statements and one README line saying the project uses no other company's gadget SDK.
 
 ## 16. Open questions
 
@@ -160,3 +160,11 @@ Phase 3 checked these against the code, the build and the watchOS 27.2 simulator
 | W8 | Audio session not released on cancel (minor) | accept | `Speaker` deactivates on cancel when idle |
 
 Nothing was rejected. Q1 (naming) stays open for the owner.
+
+## 18. PR review swarm (Phase 5–6, 2 reviewers, 14 findings)
+
+All 14 findings were accepted and fixed. The triage table is in the PR's triage-summary comment. The behaviour changes that matter for this PRD:
+- §7 time budget: a 25 s whole-request deadline covers the SDK's `Retry-After` waits and returns 503 "busy". A client that drops mid-upload is logged as 499.
+- §8: at most 10 wrong-secret attempts per minute (429); numeric env vars are validated at startup; the docs recommend `openssl rand -hex 16` for the secret.
+- §9 / Series 3: the character animates at 10 fps when calm and 20 fps while listening or speaking, pauses when not visible, and word ticks redraw only the character.
+- Speech: callbacks are tied to the current utterance, so a stale cancel can't end the speaking state, and the safety timeout is based on character count and stops the audio.

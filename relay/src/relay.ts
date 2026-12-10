@@ -150,11 +150,16 @@ export interface ClaudeOptions {
 }
 
 /**
- * End-to-end time budget: the watch waits 30 s for a reply. One attempt may take
- * up to 12 s and the SDK retries once, so the relay answers within ~25 s.
+ * Time budget: the watch waits 30 s for a reply. One attempt may take up to 12 s
+ * and the SDK retries once; a whole-request deadline (REQUEST_BUDGET_MS, enforced
+ * in the handler) caps everything, including any `Retry-After` wait, at 25 s.
  */
 export const UPSTREAM_TIMEOUT_MS = 12_000;
 export const UPSTREAM_MAX_RETRIES = 1;
+export const REQUEST_BUDGET_MS = 25_000;
+
+/** Thrown by `readBody` when the client goes away mid-upload. */
+class ClientGoneError extends Error {}
 
 /** Strip the odd markdown character a model might still emit, for TTS. */
 export function toSpeakable(text: string): string {
@@ -234,7 +239,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string> {
     req.on("end", () => {
       if (!tooLarge) resolve(Buffer.concat(chunks).toString("utf8"));
     });
-    req.on("error", reject);
+    req.on("error", () => reject(new ClientGoneError("client went away")));
   });
 }
 
@@ -246,6 +251,10 @@ export interface HandlerOptions {
   maxConcurrent?: number;
   /** Requests accepted per rolling minute; more get 429. */
   maxPerMinute?: number;
+  /** Wrong-secret attempts allowed per rolling minute; more get 429. */
+  maxAuthFailuresPerMinute?: number;
+  /** Whole-request deadline for the replier, in ms. */
+  requestBudgetMs?: number;
   now?: () => number;
 }
 
@@ -256,8 +265,11 @@ export function createHandler(opts: HandlerOptions) {
   const now = opts.now ?? Date.now;
   const maxConcurrent = opts.maxConcurrent ?? 4;
   const maxPerMinute = opts.maxPerMinute ?? 30;
+  const maxAuthFailures = opts.maxAuthFailuresPerMinute ?? 10;
+  const budgetMs = opts.requestBudgetMs ?? REQUEST_BUDGET_MS;
   let inFlight = 0;
   let recent: number[] = [];
+  let authFailures: number[] = [];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const started = now();
@@ -280,8 +292,12 @@ export function createHandler(opts: HandlerOptions) {
       if (url.pathname !== "/ask") throw new HttpError(404, "Not found.");
       if (req.method !== "POST") throw new HttpError(405, "Use POST.");
 
+      // Slow down online guessing of the shared secret.
+      authFailures = authFailures.filter((t) => started - t < 60_000);
+      if (authFailures.length >= maxAuthFailures) throw new HttpError(429, BUSY);
       const header = req.headers["x-muse-secret"];
       if (!secretMatches(opts.secret, Array.isArray(header) ? header[0] : header)) {
+        authFailures.push(started);
         throw new HttpError(401, "Wrong or missing shared secret.");
       }
 
@@ -294,20 +310,27 @@ export function createHandler(opts: HandlerOptions) {
       const { text, history } = parseAskBody(await readBody(req, LIMITS.maxBodyBytes));
       historyTurns = history.length;
 
-      // Stop upstream work if the watch goes away (timeout, wrist down, app closed).
-      const abort = new AbortController();
+      // Stop upstream work if the watch goes away (timeout, wrist down, app closed),
+      // and give up before the watch does, including any Retry-After waits.
+      const clientGone = new AbortController();
       res.on("close", () => {
-        if (!res.writableEnded) abort.abort();
+        if (!res.writableEnded) clientGone.abort();
       });
+      const deadline = AbortSignal.timeout(budgetMs);
+      const signal = AbortSignal.any([clientGone.signal, deadline]);
 
-      const reply = await opts.replier(text, history, abort.signal);
+      const reply = await opts.replier(text, history, signal);
       respond(200, { reply });
     } catch (err) {
       if (err instanceof HttpError) {
         respond(err.status, { error: err.message }, err.status === 413 ? { Connection: "close" } : undefined);
-      } else if (err instanceof Anthropic.APIUserAbortError) {
+      } else if (err instanceof ClientGoneError || res.destroyed) {
         status = 499;
         note = "client went away";
+      } else if (err instanceof Anthropic.APIUserAbortError || (err instanceof Error && err.name === "TimeoutError")) {
+        // Not the client (handled above), so the request deadline fired.
+        note = "request budget exceeded";
+        respond(503, { error: BUSY });
       } else if (err instanceof Anthropic.RateLimitError) {
         note = `upstream rate limited: ${err.message}`;
         respond(503, { error: BUSY });
@@ -321,7 +344,8 @@ export function createHandler(opts: HandlerOptions) {
         note = `upstream error ${err.status}: ${err.message}`;
         respond(502, { error: "The AI had a problem. Try again." });
       } else {
-        note = `unexpected error: ${err instanceof Error ? err.stack : String(err)}`;
+        const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+        note = `unexpected error: ${detail.replace(/\s+/g, " ")}`;
         respond(500, { error: "Relay error." });
       }
     } finally {

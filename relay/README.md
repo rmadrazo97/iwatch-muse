@@ -7,7 +7,10 @@ A tiny HTTP server between the watch and Claude. One runtime dependency (`@anthr
 ```sh
 npm install
 MOCK=1 npm start                    # canned replies, no key, no network
-ANTHROPIC_API_KEY=sk-... npm start   # real replies
+# real replies; the relay won't start on the network without a shared secret
+export MUSE_SECRET=$(openssl rand -hex 16); echo "$MUSE_SECRET"   # enter this in the watch's Settings
+ANTHROPIC_API_KEY=sk-... npm start                                  # real replies from Claude
+# or local-only, no secret:  HOST=127.0.0.1 ANTHROPIC_API_KEY=sk-... npm start
 # or keep settings in a file (never commit it):
 cp .env.example .env && node --env-file=.env src/server.ts
 ```
@@ -53,8 +56,8 @@ Use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#reac
 ## Guard rails
 
 - **No open relay by accident.** Without `MOCK=1`, the relay refuses to start when it listens on the network (`HOST` other than loopback) and `MUSE_SECRET` is unset, unless `ALLOW_OPEN=1`. Otherwise anyone on the Wi-Fi could spend your API credit.
-- **Limits:** at most `MAX_CONCURRENT` requests at once and `MAX_PER_MINUTE` per minute (`429` beyond that). Bodies over 32 KB get `413`. History is capped at 16 turns and 4,000 characters, oldest dropped first.
-- **Time budget:** the watch waits 30 s. Each Claude attempt times out after 12 s, with one retry, so the relay answers within about 25 s. If the watch disconnects, the upstream call is aborted.
+- **Limits:** at most `MAX_CONCURRENT` requests at once, `MAX_PER_MINUTE` per minute and 10 wrong-secret attempts per minute (`429` beyond that). Use a long random secret, e.g. `openssl rand -hex 16`. Bodies over 32 KB get `413`. History is capped at 16 turns and 4,000 characters, oldest dropped first.
+- **Time budget:** the watch waits 30 s. Each Claude attempt times out after 12 s, with one retry, and a 25 s deadline covers the whole request, including any `Retry-After` wait. Past it the watch gets the friendly "busy" line (503). If the watch disconnects, the upstream call is aborted.
 - **Logging:** one line per request (method, path, status, latency, number of history turns). The relay never logs what was said.
 - History comes from the client and is untrusted. The model has no tools, and the system prompt tells it to stay in character even if earlier turns say otherwise.
 

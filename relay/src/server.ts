@@ -15,14 +15,28 @@ import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { claudeReplier, createHandler, mockReplier } from "./relay.ts";
 
+/** Reads a positive integer from the environment, or exits with a clear message. */
+function positiveInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    console.error(`${name} must be a positive whole number (got "${raw}").`);
+    process.exit(1);
+  }
+  return value;
+}
+
 const mock = process.env.MOCK === "1" || process.env.MOCK === "true";
-const port = Number(process.env.PORT ?? 8787);
+const port = positiveInt("PORT", 8787);
 const host = process.env.HOST ?? "0.0.0.0";
 const secret = process.env.MUSE_SECRET ?? "";
 const model = process.env.MODEL ?? "claude-haiku-5-5";
 const effortEnv = process.env.EFFORT ?? "low";
 const effort = effortEnv === "medium" || effortEnv === "high" ? effortEnv : "low";
-const maxTokens = Number(process.env.MAX_TOKENS ?? 1024);
+const maxTokens = positiveInt("MAX_TOKENS", 1024);
+const maxConcurrent = positiveInt("MAX_CONCURRENT", 4);
+const maxPerMinute = positiveInt("MAX_PER_MINUTE", 30);
 
 if (!mock && !process.env.ANTHROPIC_API_KEY) {
   console.error("ANTHROPIC_API_KEY is not set. Set it, or run with MOCK=1 for canned replies.");
@@ -47,8 +61,8 @@ const server = createServer(
     replier,
     secret,
     log,
-    maxConcurrent: Number(process.env.MAX_CONCURRENT ?? 4),
-    maxPerMinute: Number(process.env.MAX_PER_MINUTE ?? 30),
+    maxConcurrent,
+    maxPerMinute,
   }),
 );
 

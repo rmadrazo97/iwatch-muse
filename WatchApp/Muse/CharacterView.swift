@@ -377,22 +377,34 @@ struct CharacterView: View {
 /// Wraps `CharacterView` in a timeline so it animates on its own.
 ///
 /// watchOS8: `TimelineView(.animation(minimumInterval:paused:))` is watchOS 8+.
-/// We cap it at ~20 fps to be kind to the Series 3 CPU and battery.
+/// To be kind to the Series 3 CPU and battery it runs at 20 fps only while the
+/// character listens or speaks, 10 fps otherwise, and pauses when the screen
+/// isn't visible (app inactive, or Settings pushed on top).
 struct LiveCharacterView: View {
     let state: CharacterState
     let look: Look
-    let lastWordAt: Date
+    @ObservedObject var mouth: MouthClock
     var charging: Bool = false
 
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isVisible = true
+
+    private var frameInterval: Double {
+        state == .speaking || state == .listening ? 1.0 / 20.0 : 1.0 / 10.0
+    }
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: false)) { context in
+        TimelineView(.animation(minimumInterval: frameInterval,
+                                paused: !isVisible || scenePhase != .active)) { context in
             let now = context.date
             CharacterView(state: state,
                           look: look,
                           time: now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600),
-                          sinceWord: now.timeIntervalSince(lastWordAt),
+                          sinceWord: now.timeIntervalSince(mouth.lastWordAt),
                           charging: charging)
         }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
     }
 }
 

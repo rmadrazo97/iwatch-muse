@@ -5,10 +5,14 @@ import AVFoundation
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let synthesizer = AVSpeechSynthesizer()
 
-    /// Called on the main queue each time a new word starts.
+    /// Called on the main queue each time a new word of the current utterance starts.
     var onWord: (() -> Void)?
-    /// Called on the main queue when speech finishes or is cancelled.
+    /// Called on the main queue when the current utterance finishes or is cancelled.
+    /// Callbacks for older utterances (e.g. one cut short by `speak`) are ignored.
     var onFinish: (() -> Void)?
+
+    /// The utterance we care about. Only touched on the main queue.
+    private var current: AVSpeechUtterance?
 
     override init() {
         super.init()
@@ -25,10 +29,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
             utterance.voice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
         }
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        current = utterance
         synthesizer.speak(utterance)
     }
 
+    /// Stops speech without reporting `onFinish`; the caller decides the next state.
     func stop() {
+        current = nil
         synthesizer.stopSpeaking(at: .immediate)
     }
 
@@ -48,17 +55,28 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     // MARK: AVSpeechSynthesizerDelegate
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange, utterance: AVSpeechUtterance) {
-        DispatchQueue.main.async { self.onWord?() }
+        DispatchQueue.main.async {
+            guard utterance === self.current else { return }
+            self.onWord?()
+        }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        deactivateSession()
-        DispatchQueue.main.async { self.onFinish?() }
+        if !synthesizer.isSpeaking { deactivateSession() }
+        DispatchQueue.main.async {
+            guard utterance === self.current else { return }
+            self.current = nil
+            self.onFinish?()
+        }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
         // Release the audio session unless a new utterance has already started.
         if !synthesizer.isSpeaking { deactivateSession() }
-        DispatchQueue.main.async { self.onFinish?() }
+        DispatchQueue.main.async {
+            guard utterance === self.current else { return }
+            self.current = nil
+            self.onFinish?()
+        }
     }
 }

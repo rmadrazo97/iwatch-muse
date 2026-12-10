@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   claudeReplier,
@@ -23,7 +23,13 @@ async function withServer(
   replier: Replier,
   secret: string,
   fn: (base: string) => Promise<void>,
-  extra: { maxConcurrent?: number; maxPerMinute?: number; log?: (m: string) => void } = {},
+  extra: {
+    maxConcurrent?: number;
+    maxPerMinute?: number;
+    maxAuthFailuresPerMinute?: number;
+    requestBudgetMs?: number;
+    log?: (m: string) => void;
+  } = {},
 ) {
   const server: Server = createServer(createHandler({ replier, secret, ...extra }));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -138,15 +144,113 @@ test("too many requests get 429", async () => {
     assert.equal((await post(base, { text: "c" })).status, 429);
   }, { maxPerMinute: 2 });
 
+  // Concurrency: wait until the first request is really inside the replier.
   let release: () => void = () => {};
-  const slow: Replier = () => new Promise((resolve) => { release = () => resolve("done"); });
+  let entered: () => void = () => {};
+  const inside = new Promise<void>((r) => { entered = r; });
+  const slow: Replier = () =>
+    new Promise((resolve) => {
+      release = () => resolve("done");
+      entered();
+    });
   await withServer(slow, "", async (base) => {
     const first = post(base, { text: "a" });
-    await new Promise((r) => setTimeout(r, 50));
+    await inside;
     assert.equal((await post(base, { text: "b" })).status, 429);
     release();
     assert.equal((await first).status, 200);
   }, { maxConcurrent: 1 });
+});
+
+test("wrong-secret attempts are capped", { timeout: 5000 }, async () => {
+  await withServer(mockReplier(), "right", async (base) => {
+    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "w1" })).status, 401);
+    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "w2" })).status, 401);
+    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "w3" })).status, 429);
+  }, { maxAuthFailuresPerMinute: 2 });
+});
+
+/** Sends a raw HTTP request and returns the status line, or "reset". */
+function rawRequest(base: string, head: string, chunks: string[]): Promise<string> {
+  const { port } = new URL(base);
+  return new Promise((resolve) => {
+    const socket = connect(Number(port), "127.0.0.1", () => {
+      socket.write(head);
+      for (const c of chunks) socket.write(c);
+    });
+    let data = "";
+    socket.on("data", (d) => { data += d.toString(); });
+    socket.on("close", () => resolve(data.split("\r\n")[0] || "reset"));
+    socket.on("error", () => resolve(data.split("\r\n")[0] || "reset"));
+  });
+}
+
+test("streamed (chunked) body over the limit gets a JSON 413", { timeout: 5000 }, async () => {
+  await withServer(mockReplier(), "", async (base) => {
+    const chunk = "x".repeat(8 * 1024);
+    const chunked = Array.from({ length: 6 }, () => `${chunk.length.toString(16)}\r\n${chunk}\r\n`);
+    chunked.push("0\r\n\r\n");
+    const head = "POST /ask HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n";
+    const status = await rawRequest(base, head, chunked);
+    assert.match(status, /^HTTP\/1\.1 413/);
+  });
+});
+
+test("client disconnect aborts the replier and logs 499", { timeout: 5000 }, async () => {
+  const lines: string[] = [];
+  let aborted: () => void = () => {};
+  const sawAbort = new Promise<void>((r) => { aborted = r; });
+  const waiting: Replier = (_t, _h, signal) =>
+    new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => {
+        aborted();
+        reject(new Anthropic.APIUserAbortError());
+      });
+    });
+  await withServer(waiting, "", async (base) => {
+    const ctrl = new AbortController();
+    const req = fetch(`${base}/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "hi" }),
+      signal: ctrl.signal,
+    }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 100));
+    ctrl.abort();
+    await req;
+    await sawAbort;
+    await new Promise((r) => setTimeout(r, 50));
+  }, { log: (m) => lines.push(m) });
+  assert.ok(lines.some((l) => /POST \/ask 499 .*client went away/.test(l)), lines.join("\n"));
+});
+
+test("request deadline returns the friendly busy line", { timeout: 5000 }, async () => {
+  const stuck: Replier = (_t, _h, signal) =>
+    new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(new Anthropic.APIUserAbortError()));
+    });
+  await withServer(stuck, "", async (base) => {
+    const res = await post(base, { text: "hi" });
+    assert.equal(res.status, 503);
+    assert.match(((await res.json()) as { error: string }).error, /busy/);
+  }, { requestBudgetMs: 100 });
+});
+
+test("client that drops mid-upload is logged as 499 on one line", { timeout: 5000 }, async () => {
+  const lines: string[] = [];
+  await withServer(mockReplier(), "", async (base) => {
+    const { port } = new URL(base);
+    await new Promise<void>((resolve) => {
+      const s = connect(Number(port), "127.0.0.1", () => {
+        s.write("POST /ask HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"te");
+        setTimeout(() => { s.destroy(); resolve(); }, 50);
+      });
+    });
+    await new Promise((r) => setTimeout(r, 100));
+  }, { log: (m) => lines.push(m) });
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /POST \/ask 499 .*client went away/);
+  assert.ok(!lines[0].includes("\n"));
 });
 
 test("logs one line per request without user text", async () => {

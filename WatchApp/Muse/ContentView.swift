@@ -16,7 +16,7 @@ struct ContentView: View {
             VStack(spacing: 6) {
                 LiveCharacterView(state: assistant.state,
                                   look: settings.look,
-                                  lastWordAt: assistant.lastWordAt,
+                                  mouth: assistant.mouth,
                                   charging: assistant.isCharging)
                     .frame(height: characterHeight)
                     .contentShape(Rectangle())

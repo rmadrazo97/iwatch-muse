@@ -6,6 +6,12 @@ enum CharacterState: String, CaseIterable {
     case idle, listening, thinking, speaking, error
 }
 
+/// Word timing for the mouth animation. Kept apart from `AssistantModel` so that
+/// word ticks redraw only the character, not the whole screen.
+final class MouthClock: ObservableObject {
+    @Published var lastWordAt: Date = .distantPast
+}
+
 /// Drives the press → listen → think → speak loop.
 @MainActor
 final class AssistantModel: ObservableObject {
@@ -14,7 +20,7 @@ final class AssistantModel: ObservableObject {
     @Published private(set) var heard: String = ""
     @Published private(set) var errorMessage: String = ""
     /// Time of the last word boundary reported by the speech synthesizer.
-    @Published private(set) var lastWordAt: Date = .distantPast
+    let mouth = MouthClock()
     @Published private(set) var isCharging = false
     /// True when the system dictation sheet could not be presented directly,
     /// so the view should rely on its `TextField` input instead.
@@ -59,7 +65,7 @@ final class AssistantModel: ObservableObject {
         }
         #endif
 
-        speaker.onWord = { [weak self] in self?.lastWordAt = Date() }
+        speaker.onWord = { [weak self] in self?.mouth.lastWordAt = Date() }
         speaker.onFinish = { [weak self] in
             guard let self = self, self.pinnedState == nil, self.state == .speaking else { return }
             self.state = .idle
@@ -135,7 +141,7 @@ final class AssistantModel: ObservableObject {
                 self.remember(user: text, assistant: answer)
                 self.reply = answer
                 self.state = .speaking
-                self.lastWordAt = Date()
+                self.mouth.lastWordAt = Date()
                 WKInterfaceDevice.current().play(.success)
                 self.speaker.speak(answer, voiceIdentifier: self.settings.voiceIdentifier)
                 self.scheduleSpeakingTimeout(for: answer)
@@ -159,11 +165,12 @@ final class AssistantModel: ObservableObject {
     /// route, muted, simulator quirks), return to idle after a generous estimate.
     private func scheduleSpeakingTimeout(for text: String) {
         speakingTimeout?.cancel()
-        let words = text.split(separator: " ").count
-        let seconds = UInt64(min(60, 4 + words))
+        // ~12 characters per second of speech, plus slack; works for languages without spaces.
+        let seconds = UInt64(min(60, 4 + text.count / 12))
         speakingTimeout = Task { [weak self] in
             try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
             guard !Task.isCancelled, let self = self, self.pinnedState == nil, self.state == .speaking else { return }
+            self.speaker.stop()
             self.state = .idle
         }
     }
