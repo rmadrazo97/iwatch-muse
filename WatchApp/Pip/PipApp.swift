@@ -7,11 +7,15 @@ struct PipApp: App {
     @StateObject private var settings: PipSettings
     @StateObject private var assistant: AssistantModel
     @StateObject private var pets = PetStore()
+    @StateObject private var history: HistoryStore
+    @StateObject private var router = Router()
 
     init() {
         let settings = PipSettings()
+        let history = HistoryStore()
         _settings = StateObject(wrappedValue: settings)
-        _assistant = StateObject(wrappedValue: AssistantModel(settings: settings))
+        _history = StateObject(wrappedValue: history)
+        _assistant = StateObject(wrappedValue: AssistantModel(settings: settings, history: history))
     }
 
     var body: some Scene {
@@ -23,6 +27,8 @@ struct PipApp: App {
             .environmentObject(settings)
             .environmentObject(assistant)
             .environmentObject(pets)
+            .environmentObject(history)
+            .environmentObject(router)
         }
     }
 }
