@@ -168,3 +168,12 @@ All 14 findings were accepted and fixed. The triage table is in the PR's triage-
 - §8: at most 10 wrong-secret attempts per minute (429); numeric env vars are validated at startup; the docs recommend `openssl rand -hex 16` for the secret.
 - §9 / Series 3: the character animates at 10 fps when calm and 20 fps while listening or speaking, pauses when not visible, and word ticks redraw only the character.
 - Speech: callbacks are tied to the current utterance, so a stale cancel can't end the speaking state, and the safety timeout is based on character count and stops the audio.
+
+## 19. Follow-up: voice input through the microphone
+
+Owner request after the first live session: "make it use the mic to talk".
+
+- Tap Pip to record (`AVAudioRecorder`, AAC, mono, 16 kHz); tap again to send. Recording stops by itself after ~1.5 s of quiet once speech was heard, after 6 s with no speech, or at 20 s. Long press (or the **Ask Pip…** field) keeps the system dictation sheet as the fallback, and a denied microphone falls back to it too.
+- New relay route `POST /ask-audio` (multipart `audio` + `history`) → `{ transcript, reply }`, with the same secret check, rate limits and 25 s budget as `/ask`, and a 2 MB upload cap. Silence returns 422 without calling Claude.
+- Speech to text runs on the relay because Anthropic's API has no speech-to-text and watchOS has no `SFSpeechRecognizer`. The engines are pluggable via `STT`: Parakeet (parakeet-mlx, a long-lived worker, the default on Apple Silicon), whisper.cpp (anywhere) and mock (tests). Parakeet won on the M2 Max: 0.2–0.5 s warm vs 0.5–0.8 s for whisper `base`, and it was better on Spanish.
+- Verified in the watchOS 27.2 simulator with the Mac microphone: a spoken question was transcribed and answered by Claude. A real Series 3 microphone is unverified.

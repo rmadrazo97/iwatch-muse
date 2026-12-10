@@ -36,6 +36,8 @@ targets:
         # Single-target, watch-only app (no iPhone companion).
         INFOPLIST_KEY_WKWatchOnly: YES
         INFOPLIST_KEY_WKApplication: YES
+        # Push-to-talk: the recording is sent to your own relay to be turned into text.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Pip listens while you talk, then sends the recording to your own relay to understand it."
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
         ENABLE_PREVIEWS: YES

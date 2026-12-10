@@ -1,6 +1,6 @@
 # iwatch-muse relay
 
-A tiny HTTP server between the watch and Claude. One runtime dependency (`@anthropic-ai/sdk`). Written in TypeScript and run directly by Node 22.18+ (built-in type stripping), so there's no build step.
+A tiny HTTP server between the watch and Claude. It also turns the watch's voice recordings into text with a local, open-source speech-to-text engine. One npm runtime dependency (`@anthropic-ai/sdk`). Written in TypeScript and run directly by Node 22.18+ (built-in type stripping), so there's no build step.
 
 ## Run it
 
@@ -15,7 +15,51 @@ ANTHROPIC_API_KEY=sk-... npm start                                  # real repli
 cp .env.example .env && node --env-file=.env src/server.ts
 ```
 
-At startup it logs the URL to enter on the watch, e.g. `http://192.168.1.20:8787`.
+At startup it logs the URL to enter on the watch, e.g. `http://192.168.1.20:8787`, and which speech-to-text engine `/ask-audio` uses. Voice input needs one of the engines below; text (`/ask`) works without them.
+
+## Speech to text
+
+Anthropic's API has no speech-to-text, so the relay transcribes the watch's recording itself, on your machine, with no extra API key and no audio leaving the Mac. The engine sits behind the `Transcriber` interface in `src/stt.ts` and is chosen with `STT`:
+
+| `STT` | Engine | Where | Notes |
+|---|---|---|---|
+| `auto` (default) | `parakeet` on Apple Silicon when its venv exists, otherwise `whisper` | | `MOCK=1` defaults to `mock` |
+| `parakeet` | [parakeet-mlx](https://github.com/senstella/parakeet-mlx) (Apache-2.0) with `mlx-community/parakeet-tdt-0.6b-v3` | Apple Silicon only | Multilingual (25 European languages incl. English and Spanish). A long-lived Python worker (`stt/parakeet_worker.py`) keeps the model loaded and is warmed up at start. Model weights: NVIDIA Parakeet TDT 0.6B v3, **CC-BY-4.0** (attribution required). |
+| `whisper` | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `whisper-cli` (MIT) with `ggml-base.en.bin` | anywhere | One process per request. Whisper weights are MIT. Use `ggml-base.bin` and `WHISPER_LANG=auto` for other languages. |
+| `mock` | fixed transcript | | tests and `MOCK=1` |
+
+Both real engines decode audio with **ffmpeg** (`brew install ffmpeg`). Models live in `relay/models/` and the Parakeet venv in `relay/.venv-parakeet/`; both are git-ignored.
+
+**Parakeet (Apple Silicon Macs):**
+
+```sh
+brew install ffmpeg
+uv venv --python 3.12 .venv-parakeet          # or: python3 -m venv .venv-parakeet
+uv pip install --python .venv-parakeet/bin/python -r stt/requirements-parakeet.txt
+# The model (~2.3 GB in the Hugging Face cache) downloads into models/hf on the first start.
+```
+
+**whisper.cpp (any host):**
+
+```sh
+brew install whisper-cpp ffmpeg               # Linux: build whisper.cpp from source
+mkdir -p models
+curl -L -o models/ggml-base.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+# SHA-1 137c40403d78fd54d454da0f9bd998f78703390c (148 MB)
+STT=whisper npm start
+```
+
+Measured on an Apple M2 Max (`say -o` clips re-encoded the way the watch records them: AAC, 16 kHz, mono; times include decoding):
+
+| Clip | Parakeet (warm) | whisper.cpp `base.en` / `base` |
+|---|---|---|
+| "What is the tallest mountain in the world?" | 0.34 s ✓ | 0.76 s ✓ |
+| "Remind me how many cups of water I should drink every day." | 0.52 s ✓ | 0.49 s ✓ |
+| "Tell me a short joke about a sleepy cat." | 0.27 s ✓ | 0.47 s ✓ |
+| "¿Cuál es la montaña más alta del mundo?" | 0.31 s ✓ | 0.56 s ✓ (`base`) |
+| "Cuéntame un chiste corto sobre un gato dormilón." | 0.29 s, one word wrong ("por Milón") | 0.68 s, garbled (`base`) |
+
+Through the relay, warm Parakeet transcription is usually 0.2–0.4 s. After about a minute idle, the first transcription takes 1.6–1.9 s. To hide that, the watch calls `POST /warmup` when it starts recording (same secret check, `204`, not counted against the rate limits). The engine then transcribes half a second of silence while you talk, and the real clip took 0.4–0.8 s in the simulator tests. The clips are synthetic voices, so real-world accuracy will vary.
 
 ## API
 
@@ -33,6 +77,17 @@ Errors come back as `{ "error": "..." }` with 400 (bad body), 401 (wrong secret)
 
 The relay cleans `history` before it calls Claude. It keeps only `user`/`assistant` turns, merges repeats, starts on a user turn and ends on an assistant turn, and caps lengths. `GET /health` returns `{ "ok": true }`.
 
+`POST /ask-audio` (`multipart/form-data`)
+
+- `audio`: the recording (the watch sends AAC in an `.m4a`, mono, 16 kHz; anything ffmpeg reads works)
+- `history`: optional, the same JSON list as `/ask`
+
+→ `200 { "transcript": "what's a good name for a cat", "reply": "How about Biscuit?" }`
+
+`POST /warmup` → `204`: optional hint, sent when the watch starts recording, so the speech engine is awake when the clip arrives.
+
+`/ask-audio` has the same secret check, rate limits and time budget as `/ask` (they share the counters). Uploads up to 2 MB are accepted (20 s of the watch's audio is about 60 KB). Silence or noise gives `422 { "error": "I didn't catch that. Try again." }` without calling Claude. `415` means the body wasn't multipart. If speech-to-text isn't set up you get `503`, and if it fails on the clip you get `502`.
+
 ## Settings (environment)
 
 | Variable | Default | Notes |
@@ -46,6 +101,9 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 | `ALLOW_OPEN` | | `1` lets a real relay run on the network without `MUSE_SECRET` (not recommended) |
 | `MAX_CONCURRENT` / `MAX_PER_MINUTE` | `4` / `30` | extra requests get `429` |
 | `PORT` / `HOST` | `8787` / `0.0.0.0` | |
+| `STT` | `auto` | `auto`, `parakeet`, `whisper` or `mock` (see [Speech to text](#speech-to-text)) |
+| `PARAKEET_PYTHON` / `PARAKEET_MODEL` | `.venv-parakeet/bin/python` / `mlx-community/parakeet-tdt-0.6b-v3` | weights are cached in `models/hf` (`HF_HOME`) |
+| `WHISPER_MODEL` / `WHISPER_LANG` / `WHISPER_BIN` | `models/ggml-base.en.bin` / `en` / `whisper-cli` | |
 
 The system prompt (in `src/relay.ts`) asks for one or two short spoken sentences with no markdown. The relay also strips stray markdown characters before replying. It returns a canned line if Claude refuses or returns no text. A reply cut off by the token cap is trimmed to its last complete sentence.
 
@@ -56,14 +114,14 @@ Use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#reac
 ## Guard rails
 
 - **No open relay by accident.** Without `MOCK=1`, the relay refuses to start when it listens on the network (`HOST` other than loopback) and `MUSE_SECRET` is unset, unless `ALLOW_OPEN=1`. Otherwise anyone on the Wi-Fi could spend your API credit.
-- **Limits:** at most `MAX_CONCURRENT` requests at once, `MAX_PER_MINUTE` per minute and 10 wrong-secret attempts per minute (`429` beyond that). Use a long random secret, e.g. `openssl rand -hex 16`. Bodies over 32 KB get `413`. History is capped at 16 turns and 4,000 characters, oldest dropped first.
-- **Time budget:** the watch waits 30 s. Each Claude attempt times out after 12 s, with one retry, and a 25 s deadline covers the whole request, including any `Retry-After` wait. Past it the watch gets the friendly "busy" line (503). If the watch disconnects, the upstream call is aborted.
-- **Logging:** one line per request (method, path, status, latency, number of history turns). The relay never logs what was said.
+- **Limits:** at most `MAX_CONCURRENT` requests at once, `MAX_PER_MINUTE` per minute and 10 wrong-secret attempts per minute (`429` beyond that). Use a long random secret, e.g. `openssl rand -hex 16`. JSON bodies over 32 KB and audio uploads over 2 MB get `413`. History is capped at 16 turns and 4,000 characters, oldest dropped first.
+- **Time budget:** the watch waits 30 s. On `/ask-audio`, transcription runs inside the same 25 s deadline, and the engine process is killed if the deadline passes or the watch disconnects. Each Claude attempt times out after 12 s, with one retry, and a 25 s deadline covers the whole request, including any `Retry-After` wait. Past it the watch gets the friendly "busy" line (503). If the watch disconnects, the upstream call is aborted.
+- **Logging:** one line per request (method, path, status, latency, number of history turns, and `stt=…ms` for voice). The relay never logs what was said, the transcript or the reply. Recordings are written to a private temp folder only while they are transcribed and deleted right after.
 - History comes from the client and is untrusted. The model has no tools, and the system prompt tells it to stay in character even if earlier turns say otherwise.
 
 ## Develop
 
 ```sh
 npm run typecheck
-npm test          # node:test: mock and stub clients, no network, no key
+npm test          # node:test: mock and stub clients and the mock transcriber; no network, no key, no STT engine
 ```

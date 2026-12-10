@@ -21,3 +21,8 @@ npm-debug.log*
 
 # Local scratch
 .sim-udid-tmp
+
+# Relay speech engines: downloaded models, Hugging Face cache, Python venvs
+relay/models/
+relay/.venv*/
+__pycache__/

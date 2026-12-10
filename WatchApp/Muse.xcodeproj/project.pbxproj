@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02573DAF57C3D83C692762C6 /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDD6F1BBBF80248364837BD8 /* Speaker.swift */; };
 		0E58A15904829B908F24E5F8 /* MuseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922674B410164ED7298F5EC8 /* MuseApp.swift */; };
+		2473C09BEFFB2114C204CEED /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3BD1D8E0CD37B5DEEEBC80 /* Recorder.swift */; };
 		5AFF529C29F7BAF7A0A0EFCD /* RelayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEAE32FC384218E5022637F /* RelayClient.swift */; };
 		6242AC3BC97CF23CBBDABDE9 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16710B21A208DBEB2144A09C /* ContentView.swift */; };
 		86274E0C97230CB8D57B6F00 /* MuseSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */; };
@@ -24,6 +25,7 @@
 		922674B410164ED7298F5EC8 /* MuseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuseApp.swift; sourceTree = "<group>"; };
 		9BDAB1149398A4346FAF448A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9BEAE32FC384218E5022637F /* RelayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayClient.swift; sourceTree = "<group>"; };
+		AC3BD1D8E0CD37B5DEEEBC80 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		BC19E4BC618EC6F5DCBECB53 /* Muse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Muse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CDD6F1BBBF80248364837BD8 /* Speaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speaker.swift; sourceTree = "<group>"; };
 		E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuseSettings.swift; sourceTree = "<group>"; };
@@ -38,6 +40,7 @@
 				16710B21A208DBEB2144A09C /* ContentView.swift */,
 				922674B410164ED7298F5EC8 /* MuseApp.swift */,
 				E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */,
+				AC3BD1D8E0CD37B5DEEEBC80 /* Recorder.swift */,
 				9BEAE32FC384218E5022637F /* RelayClient.swift */,
 				9BDAB1149398A4346FAF448A /* SettingsView.swift */,
 				CDD6F1BBBF80248364837BD8 /* Speaker.swift */,
@@ -125,6 +128,7 @@
 				6242AC3BC97CF23CBBDABDE9 /* ContentView.swift in Sources */,
 				0E58A15904829B908F24E5F8 /* MuseApp.swift in Sources */,
 				86274E0C97230CB8D57B6F00 /* MuseSettings.swift in Sources */,
+				2473C09BEFFB2114C204CEED /* Recorder.swift in Sources */,
 				5AFF529C29F7BAF7A0A0EFCD /* RelayClient.swift in Sources */,
 				8696CECD22B0E75E1D198E09 /* SettingsView.swift in Sources */,
 				02573DAF57C3D83C692762C6 /* Speaker.swift in Sources */,
@@ -142,6 +146,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Info-Debug.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Muse;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pip listens while you talk, then sends the recording to your own relay to understand it.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKWatchOnly = YES;
@@ -288,6 +293,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Muse;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pip listens while you talk, then sends the recording to your own relay to understand it.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKWatchOnly = YES;

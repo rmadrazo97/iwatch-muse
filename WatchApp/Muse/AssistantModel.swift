@@ -12,7 +12,7 @@ final class MouthClock: ObservableObject {
     @Published var lastWordAt: Date = .distantPast
 }
 
-/// Drives the press → listen → think → speak loop.
+/// Drives the tap → listen → think → speak loop.
 @MainActor
 final class AssistantModel: ObservableObject {
     @Published private(set) var state: CharacterState = .idle
@@ -32,6 +32,7 @@ final class AssistantModel: ObservableObject {
 
     private let settings: MuseSettings
     private let speaker = Speaker()
+    private let recorder = Recorder()
     private var history: [Turn] = []
     private var errorResetTask: Task<Void, Never>?
     private var speakingTimeout: Task<Void, Never>?
@@ -59,9 +60,13 @@ final class AssistantModel: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.submit(question) }
         }
         forceTextFieldFallback = args.bool(forKey: "forceTextFieldFallback")
-        // `-autoListen YES` acts like a tap on the character at launch.
+        // `-autoListen YES` acts like a tap on the character at launch (microphone);
+        // `-autoDictate YES` acts like a long press (system dictation sheet).
         if pinnedState == nil, args.bool(forKey: "autoListen") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.startListening() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.tapCharacter() }
+        }
+        if pinnedState == nil, args.bool(forKey: "autoDictate") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.startDictation() }
         }
         #endif
 
@@ -74,17 +79,72 @@ final class AssistantModel: ObservableObject {
 
     // MARK: Input
 
-    /// Tap on the character: open system dictation.
+    /// Tap on the character: start talking, or stop and send if already listening.
+    func tapCharacter() {
+        guard pinnedState == nil, state != .thinking else { return }
+        if recorder.isRecording {
+            recorder.stop()
+        } else {
+            startRecording()
+        }
+    }
+
+    /// Push-to-talk through the microphone. The relay turns the recording into
+    /// text (watchOS has no on-device speech recognizer API).
+    private func startRecording() {
+        speaker.stop()
+        speakingTimeout?.cancel()
+        errorResetTask?.cancel()
+        needsTextFieldInput = false
+        Recorder.requestPermission { [weak self] granted in
+            guard let self = self, self.state != .thinking else { return }
+            guard granted else {
+                // No microphone access: fall back to the system dictation sheet.
+                self.startDictation()
+                return
+            }
+            do {
+                try self.recorder.start { [weak self] outcome in self?.finishRecording(outcome) }
+                self.state = .listening
+                WKInterfaceDevice.current().play(.start)
+                let client = RelayClient(baseURL: self.settings.relayURL, secret: self.settings.relaySecret)
+                Task { await client.warmUp() }
+            } catch {
+                self.showError(error)
+            }
+        }
+    }
+
+    private func finishRecording(_ outcome: Recorder.Outcome) {
+        switch outcome {
+        case let .finished(url):
+            submitAudio(url)
+        case .noSpeech:
+            showMessage("I didn't hear anything. Tap and talk.")
+        case let .failed(message):
+            showMessage(message)
+        }
+    }
+
+    /// The app is leaving the screen: drop a recording in progress.
+    func sceneBecameInactive() {
+        guard recorder.isRecording else { return }
+        recorder.cancel()
+        if state == .listening { state = .idle }
+    }
+
+    /// Long press on the character (or no microphone access): system dictation.
     ///
-    /// watchOS8: `SFSpeechRecognizer` does not exist on watchOS, so we use the
+    /// watchOS8: `SFSpeechRecognizer` does not exist on watchOS, so this uses the
     /// system text input sheet (dictation / scribble / emoji) through
     /// `WKExtension.visibleInterfaceController.presentTextInputController`, which
     /// works on watchOS 8. If no interface controller is visible (it can be nil
     /// under the SwiftUI lifecycle), the view's `TextField` is the fallback; on
     /// watchOS a `TextField` tap opens the same system input sheet.
-    func startListening() {
+    func startDictation() {
         guard pinnedState == nil else { return }
         guard state != .thinking else { return }
+        recorder.cancel()
         speaker.stop()
 
         guard !forceTextFieldFallback, let controller = WKExtension.shared().visibleInterfaceController else {
@@ -112,6 +172,7 @@ final class AssistantModel: ObservableObject {
     }
 
     func cancelListening() {
+        recorder.cancel()
         if state == .listening { state = .idle }
     }
 
@@ -138,17 +199,45 @@ final class AssistantModel: ObservableObject {
         Task {
             do {
                 let answer = try await client.ask(text, history: context)
-                self.remember(user: text, assistant: answer)
-                self.reply = answer
-                self.state = .speaking
-                self.mouth.lastWordAt = Date()
-                WKInterfaceDevice.current().play(.success)
-                self.speaker.speak(answer, voiceIdentifier: self.settings.voiceIdentifier)
-                self.scheduleSpeakingTimeout(for: answer)
+                self.deliver(question: text, answer: answer)
             } catch {
                 self.showError(error)
             }
         }
+    }
+
+    /// Sends a microphone recording; the relay answers with what it heard and the reply.
+    private func submitAudio(_ fileURL: URL) {
+        guard pinnedState == nil, state != .thinking else { return }
+        speaker.stop()
+        speakingTimeout?.cancel()
+        errorResetTask?.cancel()
+        state = .thinking
+        WKInterfaceDevice.current().play(.click)
+
+        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let context = history
+        Task {
+            defer { try? FileManager.default.removeItem(at: fileURL) }
+            do {
+                let result = try await client.askAudio(fileURL: fileURL, history: context)
+                let question = String(result.transcript.prefix(self.maxTextChars))
+                self.heard = question
+                self.deliver(question: question, answer: result.reply)
+            } catch {
+                self.showError(error)
+            }
+        }
+    }
+
+    private func deliver(question: String, answer: String) {
+        if !question.isEmpty { remember(user: question, assistant: answer) }
+        reply = answer
+        state = .speaking
+        mouth.lastWordAt = Date()
+        WKInterfaceDevice.current().play(.success)
+        speaker.speak(answer, voiceIdentifier: settings.voiceIdentifier)
+        scheduleSpeakingTimeout(for: answer)
     }
 
     func clearConversation() {
@@ -199,6 +288,17 @@ final class AssistantModel: ObservableObject {
         } else {
             errorMessage = error.localizedDescription
         }
+        enterErrorState()
+    }
+
+    /// Shows a short message with the error look, then returns to idle.
+    private func showMessage(_ message: String) {
+        errorMessage = message
+        enterErrorState()
+    }
+
+    private func enterErrorState() {
+        errorResetTask?.cancel()
         state = .error
         WKInterfaceDevice.current().play(.failure)
         errorResetTask = Task { [weak self] in

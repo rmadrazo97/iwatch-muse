@@ -5,6 +5,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import Anthropic from "@anthropic-ai/sdk";
+import { cleanTranscript, SttFailedError, SttUnavailableError, type Transcriber } from "./stt.ts";
 
 export interface Turn {
   role: "user" | "assistant";
@@ -19,6 +20,8 @@ export type Replier = (text: string, history: Turn[], signal?: AbortSignal) => P
 
 export const LIMITS = {
   maxBodyBytes: 32 * 1024,
+  /** POST /ask-audio upload (multipart: audio + history). ~20 s of 16 kHz AAC is ~100 KB. */
+  maxAudioBodyBytes: 2 * 1024 * 1024,
   maxTextChars: 1000,
   maxHistoryTurns: 16,
   maxTurnChars: 1000,
@@ -216,35 +219,88 @@ function sendJson(res: ServerResponse, status: number, body: unknown, extraHeade
   res.end(payload);
 }
 
-function readBody(req: IncomingMessage, limit: number): Promise<string> {
+const TOO_LONG = "That was too long for me. Try a shorter question.";
+const RECORDING_TOO_LONG = "That recording was too long for me. Try a shorter question.";
+
+function readBody(req: IncomingMessage, limit: number, tooLarge413 = TOO_LONG): Promise<Buffer> {
+  // An oversized body is still read (and thrown away) up to `drainLimit`, so the
+  // client finishes sending and can read the 413 instead of a connection reset.
+  // Past that, answer at once and let the connection close.
+  const drainLimit = limit * 2;
   const declared = Number(req.headers["content-length"]);
-  if (Number.isFinite(declared) && declared > limit) {
-    return Promise.reject(new HttpError(413, "That was too long for me. Try a shorter question."));
+  if (Number.isFinite(declared) && declared > drainLimit) {
+    return Promise.reject(new HttpError(413, tooLarge413));
   }
   return new Promise((resolve, reject) => {
     let size = 0;
     let tooLarge = false;
+    let settled = false;
     const chunks: Buffer[] = [];
+    const fail = (err: Error) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    };
     req.on("data", (chunk: Buffer) => {
-      if (tooLarge) return; // keep draining so the 413 can still be delivered
       size += chunk.length;
+      if (size > drainLimit) return fail(new HttpError(413, tooLarge413));
       if (size > limit) {
         tooLarge = true;
         chunks.length = 0;
-        reject(new HttpError(413, "That was too long for me. Try a shorter question."));
         return;
       }
-      chunks.push(chunk);
+      if (!tooLarge) chunks.push(chunk);
     });
     req.on("end", () => {
-      if (!tooLarge) resolve(Buffer.concat(chunks).toString("utf8"));
+      if (tooLarge) return fail(new HttpError(413, tooLarge413));
+      if (!settled) {
+        settled = true;
+        resolve(Buffer.concat(chunks));
+      }
     });
-    req.on("error", () => reject(new ClientGoneError("client went away")));
+    req.on("error", () => fail(new ClientGoneError("client went away")));
   });
+}
+
+/**
+ * Parses the multipart body of POST /ask-audio: an `audio` file part
+ * (AAC/m4a, WAV, ...) and an optional `history` part with the same JSON list
+ * as /ask.
+ */
+export async function parseAudioBody(
+  body: Buffer,
+  contentType: string | undefined,
+): Promise<{ audio: Uint8Array; audioType: string; history: Turn[] }> {
+  if (!contentType || !contentType.toLowerCase().startsWith("multipart/form-data")) {
+    throw new HttpError(415, "Send the recording as multipart/form-data.");
+  }
+  let form: FormData;
+  try {
+    form = await new Response(new Uint8Array(body), { headers: { "content-type": contentType } }).formData();
+  } catch {
+    throw new HttpError(400, "Couldn't read that upload.");
+  }
+  const audio = form.get("audio");
+  if (!audio || typeof audio === "string" || audio.size === 0) {
+    throw new HttpError(400, "No recording in that upload.");
+  }
+  let history: Turn[] = [];
+  const rawHistory = form.get("history");
+  if (typeof rawHistory === "string" && rawHistory.trim()) {
+    try {
+      history = sanitizeHistory(JSON.parse(rawHistory));
+    } catch {
+      throw new HttpError(400, "History must be JSON.");
+    }
+  }
+  return { audio: new Uint8Array(await audio.arrayBuffer()), audioType: audio.type || "audio/mp4", history };
 }
 
 export interface HandlerOptions {
   replier: Replier;
+  /** Speech to text for POST /ask-audio. Without one, that route answers 503. */
+  transcriber?: Transcriber;
   secret: string;
   log?: (msg: string) => void;
   /** Requests handled at the same time; more get 429. */
@@ -276,6 +332,7 @@ export function createHandler(opts: HandlerOptions) {
     const url = new URL(req.url ?? "/", "http://relay.local");
     let status = 500;
     let historyTurns = 0;
+    let sttMs: number | null = null;
     let note = "";
     let counted = false;
 
@@ -289,7 +346,9 @@ export function createHandler(opts: HandlerOptions) {
         respond(200, { ok: true });
         return;
       }
-      if (url.pathname !== "/ask") throw new HttpError(404, "Not found.");
+      const isAudio = url.pathname === "/ask-audio";
+      const isWarmup = url.pathname === "/warmup";
+      if (url.pathname !== "/ask" && !isAudio && !isWarmup) throw new HttpError(404, "Not found.");
       if (req.method !== "POST") throw new HttpError(405, "Use POST.");
 
       // Slow down online guessing of the shared secret.
@@ -301,14 +360,20 @@ export function createHandler(opts: HandlerOptions) {
         throw new HttpError(401, "Wrong or missing shared secret.");
       }
 
+      // The watch started recording: wake the speech engine up while the user talks.
+      // Cheap and coalesced in the engine, so it doesn't count against the limits.
+      if (isWarmup) {
+        void opts.transcriber?.warm?.();
+        status = 204;
+        res.writeHead(204).end();
+        return;
+      }
+
       recent = recent.filter((t) => started - t < 60_000);
       if (inFlight >= maxConcurrent || recent.length >= maxPerMinute) throw new HttpError(429, BUSY);
       recent.push(started);
       inFlight += 1;
       counted = true;
-
-      const { text, history } = parseAskBody(await readBody(req, LIMITS.maxBodyBytes));
-      historyTurns = history.length;
 
       // Stop upstream work if the watch goes away (timeout, wrist down, app closed),
       // and give up before the watch does, including any Retry-After waits.
@@ -319,14 +384,38 @@ export function createHandler(opts: HandlerOptions) {
       const deadline = AbortSignal.timeout(budgetMs);
       const signal = AbortSignal.any([clientGone.signal, deadline]);
 
-      const reply = await opts.replier(text, history, signal);
-      respond(200, { reply });
+      if (!isAudio) {
+        const { text, history } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
+        historyTurns = history.length;
+        const reply = await opts.replier(text, history, signal);
+        respond(200, { reply });
+        return;
+      }
+
+      const body = await readBody(req, LIMITS.maxAudioBodyBytes, RECORDING_TOO_LONG);
+      const { audio, audioType, history } = await parseAudioBody(body, req.headers["content-type"]);
+      historyTurns = history.length;
+      if (!opts.transcriber) throw new SttUnavailableError("no speech-to-text engine configured");
+      const sttStarted = now();
+      const raw = await opts.transcriber.transcribe(audio, audioType, signal);
+      sttMs = now() - sttStarted;
+      const transcript = cleanTranscript(raw).slice(0, LIMITS.maxTextChars);
+      // Silence or noise: say so instead of asking Claude about nothing.
+      if (!transcript) throw new HttpError(422, "I didn't catch that. Try again.");
+      const reply = await opts.replier(transcript, history, signal);
+      respond(200, { transcript, reply });
     } catch (err) {
       if (err instanceof HttpError) {
         respond(err.status, { error: err.message }, err.status === 413 ? { Connection: "close" } : undefined);
       } else if (err instanceof ClientGoneError || res.destroyed) {
         status = 499;
         note = "client went away";
+      } else if (err instanceof SttUnavailableError) {
+        note = `stt unavailable: ${err.message}`;
+        respond(503, { error: "Voice isn't set up on the relay yet." });
+      } else if (err instanceof SttFailedError) {
+        note = `stt failed: ${err.message.replace(/\s+/g, " ")}`;
+        respond(502, { error: "I couldn't make out that recording. Try again." });
       } else if (err instanceof Anthropic.APIUserAbortError || (err instanceof Error && err.name === "TimeoutError")) {
         // Not the client (handled above), so the request deadline fired.
         note = "request budget exceeded";
@@ -350,8 +439,9 @@ export function createHandler(opts: HandlerOptions) {
       }
     } finally {
       if (counted) inFlight -= 1;
-      // One line per request. Never log what the user said or the reply.
-      log(`${req.method} ${url.pathname} ${status} ${now() - started}ms history=${historyTurns}${note ? ` ${note}` : ""}`);
+      // One line per request. Never log what the user said (or its transcript) or the reply.
+      const stt = sttMs === null ? "" : ` stt=${sttMs}ms`;
+      log(`${req.method} ${url.pathname} ${status} ${now() - started}ms history=${historyTurns}${stt}${note ? ` ${note}` : ""}`);
     }
   };
 }

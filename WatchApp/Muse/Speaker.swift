@@ -49,6 +49,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     }
 
     private func deactivateSession() {
+        // A late callback must not pull the session out from under the microphone.
+        guard !AudioSessionUse.isRecording else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 

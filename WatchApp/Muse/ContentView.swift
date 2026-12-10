@@ -6,6 +6,7 @@ struct ContentView: View {
     @EnvironmentObject private var settings: MuseSettings
     @EnvironmentObject private var assistant: AssistantModel
     @State private var typed = ""
+    @Environment(\.scenePhase) private var scenePhase
 
     private let batteryTimer = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
 
@@ -20,7 +21,10 @@ struct ContentView: View {
                                   charging: assistant.isCharging)
                     .frame(height: characterHeight)
                     .contentShape(Rectangle())
-                    .onTapGesture { assistant.startListening() }
+                    // Tap: talk through the microphone (tap again to send early).
+                    // Long press: the system dictation / scribble sheet.
+                    .onTapGesture { assistant.tapCharacter() }
+                    .onLongPressGesture(minimumDuration: 0.5) { assistant.startDictation() }
 
                 if showsReply {
                     Text(assistant.reply)
@@ -36,9 +40,8 @@ struct ContentView: View {
                     .lineLimit(2)
 
                 // watchOS8: tapping a TextField opens the system input sheet
-                // (dictation, scribble). It is the fallback when the dictation
-                // sheet can't be presented from the character tap, and also
-                // handy in the simulator, where dictation isn't available.
+                // (dictation, scribble). It is the fallback when the microphone
+                // can't be used and the sheet can't be presented from a long press.
                 TextField("Ask \(settings.displayName)…", text: $typed)
                     .onSubmit {
                         let text = typed
@@ -55,6 +58,9 @@ struct ContentView: View {
         .navigationTitle(settings.displayName)
         .onAppear { assistant.startBatteryMonitoring() }
         .onReceive(batteryTimer) { _ in assistant.refreshBattery() }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { assistant.sceneBecameInactive() }
+        }
     }
 
     private var showsReply: Bool {
@@ -72,8 +78,8 @@ struct ContentView: View {
         case .idle:
             if assistant.needsTextFieldInput { return "Tap the field below to talk" }
             if assistant.isCharging { return "Mmm, charging. Tap me to talk." }
-            return assistant.heard.isEmpty ? "Tap me to talk" : "You: \(assistant.heard)"
-        case .listening: return "Listening…"
+            return assistant.heard.isEmpty ? "Tap me to talk · hold to type" : "You: \(assistant.heard)"
+        case .listening: return "Listening… tap to send"
         case .thinking: return "Thinking…"
         case .speaking: return assistant.heard.isEmpty ? "" : "You: \(assistant.heard)"
         case .error: return assistant.errorMessage

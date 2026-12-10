@@ -2,7 +2,7 @@
 
 An open-source AI voice assistant for old Apple Watches, starting with the **Series 3** (watchOS 8).
 
-The character *is* the interface. A small animated blob lives on your watch face. You tap it and talk, and it listens, thinks and answers out loud. The watch stays a thin client: it captures your words, sends them to a small relay server you run, and speaks the reply. All the intelligence lives on the relay, so the watch never needs updating.
+The character *is* the interface. A small animated blob lives on your watch face. You tap it and talk, and it listens, thinks and answers out loud. The watch stays a thin client: it records your voice, sends it to a small relay server you run (which turns it into text locally and asks Claude), and speaks the reply. All the intelligence lives on the relay, so the watch never needs updating.
 
 > Status: **proof of concept.** It builds and runs in the watchOS simulator. A real Series 3 build needs Xcode 26.x (see [Building](#building-the-watch-app)).
 
@@ -10,9 +10,9 @@ The character *is* the interface. A small animated blob lives on your watch face
 |---|---|---|---|---|
 | ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
 
-| tap → system input sheet | a live reply from the relay | no dictation sheet → text field |
-|---|---|---|
-| ![input sheet](docs/screenshots/input-sheet.png) | ![reply](docs/screenshots/reply.png) | ![fallback](docs/screenshots/text-field-fallback.png) |
+| tap and talk → spoken question answered | long press → system input sheet | a live reply from the relay | no dictation sheet → text field |
+|---|---|---|---|
+| ![voice reply](docs/screenshots/voice-reply.png) | ![input sheet](docs/screenshots/input-sheet.png) | ![reply](docs/screenshots/reply.png) | ![fallback](docs/screenshots/text-field-fallback.png) |
 
 Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40mm).
 
@@ -46,9 +46,11 @@ On the charger it shows a lightning bolt and gives a little haptic tap.
 
 ### The loop
 
-1. Tap the character. The system dictation sheet opens (or tap the **Ask Pip…** field below it, which opens the same sheet).
-2. The watch sends `POST {relayURL}/ask` with `{ "text": "...", "history": [...] }`.
-3. The relay asks Claude (`claude-haiku-5-5` by default) and returns `{ "reply": "..." }`.
+1. Tap the character and talk. Pip listens (the listening look, a haptic) and stops on its own after about 1.5 s of quiet, after 6 s if you say nothing, or at 20 s. Tap again to send early.
+2. The watch records a small AAC file (mono, 16 kHz, about 3 KB per second) and sends it to `POST {relayURL}/ask-audio` together with the conversation history.
+3. The relay turns the recording into text with a local open-source engine (Parakeet on Apple Silicon, whisper.cpp elsewhere), asks Claude (`claude-haiku-5-5` by default) and returns `{ "transcript": "...", "reply": "..." }`. The watch shows "You: …" with what it heard.
+
+Typing is the fallback: **long-press** the character for the system dictation/scribble sheet, or tap the **Ask Pip…** field. Those send text to `POST {relayURL}/ask` and get `{ "reply": "..." }`. If microphone access is denied, a tap opens the same sheet.
 4. The watch speaks the reply with `AVSpeechSynthesizer`, shows it under the character and taps your wrist. Scroll the reply with the Digital Crown.
 
 ### watchOS 8 choices
@@ -57,7 +59,8 @@ The app targets **watchOS 8.0** and only uses APIs that exist there. Each delibe
 
 - `NavigationView`, not `NavigationStack` (watchOS 9).
 - `ObservableObject` + `@Published`, not the `@Observable` macro (watchOS 10).
-- System dictation through `WKExtension…presentTextInputController` with a `TextField` fallback. `SFSpeechRecognizer` doesn't exist on watchOS.
+- Voice through `AVAudioRecorder` with metering and `AVAudioSession.requestRecordPermission` (watchOS 4+), not `AVAudioApplication` (watchOS 10). `SFSpeechRecognizer` doesn't exist on watchOS, so speech-to-text runs on the relay.
+- System dictation through `WKExtension…presentTextInputController` (long press) with a `TextField` fallback.
 - Plain HTTPS request/response via `URLSession`. No WebSockets: TN3135 only allows low-level networking on watchOS for audio-streaming apps.
 - `TimelineView(.animation(minimumInterval:paused:))` (watchOS 8) for the animation, capped at 20 fps for the Series 3.
 - `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
@@ -112,7 +115,8 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 | `-demoReply "…"`, `-demoHeard "…"` | sample texts shown with `-pinState` |
 | `-relayURL http://…` | override the relay URL without opening Settings |
 | `-autoAsk "hello"` | Debug builds only: send one question at launch |
-| `-autoListen YES` | Debug builds only: act as if the character was tapped at launch |
+| `-autoListen YES` | Debug builds only: act as if the character was tapped at launch (starts recording) |
+| `-autoDictate YES` | Debug builds only: act as if the character was long-pressed at launch (system input sheet) |
 | `-forceTextFieldFallback YES` | Debug builds only: behave as if the dictation sheet can't be presented, to test the text-field fallback |
 
 ## Running the relay
@@ -125,7 +129,7 @@ export MUSE_SECRET=$(openssl rand -hex 16); echo "$MUSE_SECRET"   # enter this i
 ANTHROPIC_API_KEY=sk-... npm start                                  # real replies from Claude
 ```
 
-The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.20:8787`. Details, options and the shared secret are in [relay/README.md](relay/README.md).
+The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.20:8787`. Voice questions need a local speech-to-text engine: Parakeet (Apple Silicon) or whisper.cpp, plus ffmpeg. Setup, measurements, options and the shared secret are in [relay/README.md](relay/README.md#speech-to-text).
 
 ### Reaching the relay from the watch
 
@@ -139,10 +143,11 @@ The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.
 ## Not verified yet
 
 - Install and run on a real Series 3 (watchOS 8.8.x, `armv7k`): no Xcode 26 on the build Mac.
-- The dictation sheet opened from the character tap on watchOS 8. On the watchOS 27.2 simulator the tap opens the system input sheet; dictation itself isn't available there. If `visibleInterfaceController` is nil on watchOS 8, the status line points at the **Ask Pip…** field instead. That field path hasn't been driven by hand yet.
+- Recording on a real watch. In the watchOS 27.2 simulator the microphone recorded from the Mac's mic, and a spoken question ("What is the capital of Japan?") came back transcribed and answered. Microphone quality, the silence thresholds and the permission prompt on a Series 3 with watchOS 8 are untested.
+- The dictation sheet opened from a long press on watchOS 8. On the watchOS 27.2 simulator the tap opens the system input sheet; dictation itself isn't available there. If `visibleInterfaceController` is nil on watchOS 8, the status line points at the **Ask Pip…** field instead. That field path hasn't been driven by hand yet.
 - That the single-target watch-only app shape (`WKApplication` + `WKWatchOnly`) installs and launches on watchOS 8.
 - Speech volume and quality through the Series 3 speaker, and which voices watchOS 8 offers.
-- Real Claude replies through the relay (only mock mode was exercised so far).
+- Real Claude replies have only been exercised from the Mac simulator and with `curl`, not from a watch on Wi-Fi.
 
 ## License
 
