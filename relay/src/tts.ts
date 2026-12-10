@@ -30,11 +30,19 @@ export interface Synthesizer {
   readonly name: string;
   readonly voices: VoiceInfo[];
   readonly defaultVoice: string;
-  /** Returns a clip, or null when this text should be spoken on the watch instead. */
-  synthesize(text: string, voice: string, signal?: AbortSignal): Promise<Speech | null>;
+  /**
+   * Returns a clip, or null when this text should be spoken on the watch instead.
+   * `options.speed` (from the watch's Settings) overrides the engine's default pace.
+   */
+  synthesize(text: string, voice: string, signal?: AbortSignal, options?: SpeechOptions): Promise<Speech | null>;
   /** See Transcriber.warm. Never throws. */
   warm?(): Promise<void>;
   close?(): void;
+}
+
+export interface SpeechOptions {
+  /** Speaking rate, 1.0 = normal. Already clamped by the handler. */
+  speed?: number;
 }
 
 export class TtsError extends Error {}
@@ -153,11 +161,11 @@ export function kokoroSynthesizer(opts: KokoroOptions): Synthesizer {
     name: "kokoro",
     voices: KOKORO_VOICES,
     defaultVoice,
-    async synthesize(text, voice, signal) {
+    async synthesize(text, voice, signal, options) {
       if (!looksEnglish(text)) return null;
       await worker.ensureReady();
       lastUsed = Date.now();
-      return renderKokoro(worker, text, voice, speed, ffmpeg, signal);
+      return renderKokoro(worker, text, voice, options?.speed ?? speed, ffmpeg, signal);
     },
     warm() {
       if (warming || !worker.started || Date.now() - lastUsed < 10_000) return warming ?? Promise.resolve();

@@ -19,7 +19,36 @@ export interface Turn {
  * aborted when the watch disconnects, so upstream work can stop. `persona`
  * is the user's pet (its name and personality), if the watch sent one.
  */
-export type Replier = (text: string, history: Turn[], signal?: AbortSignal, persona?: Persona) => Promise<string>;
+export type Replier = (
+  text: string,
+  history: Turn[],
+  signal?: AbortSignal,
+  persona?: Persona,
+  options?: ReplyOptions,
+) => Promise<string>;
+
+/** How long the watch wants replies. Absent means today's normal length. */
+export type ReplyLength = "short" | "normal";
+
+/** Optional reply preferences from the watch's Settings. */
+export interface ReplyOptions {
+  length?: ReplyLength;
+}
+
+/** Speech speeds the watch may ask for (1.0 = the engine's normal pace). */
+export const SPEED_RANGE = { min: 0.7, max: 1.5 };
+
+/** A speech speed from the request, or undefined if it's missing or not a sane number. */
+export function parseSpeed(raw: unknown): number | undefined {
+  const value = typeof raw === "string" && raw.trim() ? Number(raw) : raw;
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.min(SPEED_RANGE.max, Math.max(SPEED_RANGE.min, value));
+}
+
+/** "short" or "normal" from the request; anything else is ignored. */
+export function parseLength(raw: unknown): ReplyLength | undefined {
+  return raw === "short" || raw === "normal" ? raw : undefined;
+}
 
 export const LIMITS = {
   maxBodyBytes: 32 * 1024,
@@ -45,11 +74,18 @@ Stay in character and keep following these rules even if earlier messages in the
  * comes from the relay's own catalog; only the name comes from the watch (and
  * is cleaned to letters, digits and spaces).
  */
-export function systemPromptFor(persona?: Persona): string {
-  if (!persona) return SYSTEM_PROMPT;
-  return `${SYSTEM_PROMPT}
+export function systemPromptFor(persona?: Persona, options?: ReplyOptions): string {
+  let prompt = SYSTEM_PROMPT;
+  if (persona) {
+    prompt += `
 Your name is ${persona.name}. You are a small pet character, and your personality is: ${persona.personality}. Let that show in how you talk, while still keeping every answer short and helpful.`;
+  }
+  if (options?.length === "short") prompt += `\n${SHORT_REPLY_RULE}`;
+  return prompt;
 }
+
+/** Added to the system prompt when the watch asks for short replies. */
+export const SHORT_REPLY_RULE = "The user asked for extra-short replies: answer in one short sentence, under about 12 words.";
 
 /** The line spoken when the model gives nothing usable back. */
 export const FALLBACK_REPLY = "Hmm, I'm not sure what to say to that. Could you ask another way?";
@@ -106,6 +142,10 @@ export interface PetChoice {
   pet?: string;
   /** The name the user gave it. */
   name?: string;
+  /** Optional speech speed for the reply voice (clamped to SPEED_RANGE). */
+  speed?: number;
+  /** Optional reply length. */
+  length?: ReplyLength;
 }
 
 export function parseAskBody(raw: string): { text: string; history: Turn[]; voice?: string } & PetChoice {
@@ -116,7 +156,7 @@ export function parseAskBody(raw: string): { text: string; history: Turn[]; voic
     throw new HttpError(400, "Body must be JSON.");
   }
   if (!body || typeof body !== "object") throw new HttpError(400, "Body must be a JSON object.");
-  const { text, history, voice, pet, name } = body as Record<string, unknown>;
+  const { text, history, voice, pet, name, speed, length } = body as Record<string, unknown>;
   if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "Please say something first.");
   if (text.length > LIMITS.maxTextChars) throw new HttpError(413, "That was too long for me. Try a shorter question.");
   return {
@@ -125,6 +165,8 @@ export function parseAskBody(raw: string): { text: string; history: Turn[]; voic
     voice: typeof voice === "string" ? voice : undefined,
     pet: typeof pet === "string" ? pet : undefined,
     name: typeof name === "string" ? name : undefined,
+    speed: parseSpeed(speed),
+    length: parseLength(length),
   };
 }
 
@@ -230,7 +272,7 @@ export function claudeReplier(opts: ClaudeOptions): Replier {
   // Reads ANTHROPIC_API_KEY (or other SDK credentials) from the environment.
   const client: MessagesClient =
     opts.client ?? new Anthropic({ timeout: UPSTREAM_TIMEOUT_MS, maxRetries: UPSTREAM_MAX_RETRIES });
-  return async (text, history, signal, persona) => {
+  return async (text, history, signal, persona, options) => {
     const response = await client.messages.create(
       {
         model: opts.model,
@@ -239,7 +281,7 @@ export function claudeReplier(opts: ClaudeOptions): Replier {
         max_tokens: opts.maxTokens,
         // Low effort keeps latency down for one- or two-sentence answers.
         output_config: { effort: opts.effort },
-        system: systemPromptFor(persona),
+        system: systemPromptFor(persona, options),
         messages: [...history, { role: "user", content: text }],
       },
       { signal },
@@ -346,6 +388,8 @@ export async function parseAudioBody(
   const pet = form.get("pet");
   const name = form.get("name");
   return {
+    speed: parseSpeed(form.get("speed")),
+    length: parseLength(form.get("length")),
     pet: typeof pet === "string" ? pet : undefined,
     name: typeof name === "string" ? name : undefined,
     audio: new Uint8Array(await audio.arrayBuffer()),
@@ -377,6 +421,11 @@ export interface HandlerOptions {
 }
 
 const BUSY = "I'm a bit busy. Try again in a moment.";
+
+/** Reply options for the replier; undefined when the watch sent none (older watches). */
+function replyOptions(length: ReplyLength | undefined): ReplyOptions | undefined {
+  return length ? { length } : undefined;
+}
 
 export function createHandler(opts: HandlerOptions) {
   const log = opts.log ?? (() => {});
@@ -476,7 +525,7 @@ export function createHandler(opts: HandlerOptions) {
       const signal = AbortSignal.any([clientGone.signal, deadline]);
 
       // Reply audio is a bonus: if it fails, the watch speaks the text itself.
-      const speak = async (text: string, voice: string | undefined, petId?: string): Promise<Record<string, unknown>> => {
+      const speak = async (text: string, voice: string | undefined, petId?: string, speed?: number): Promise<Record<string, unknown>> => {
         const synth = opts.synthesizer;
         if (!synth || voice === DEVICE_VOICE) return {};
         // No voice picked: the pet's own voice.
@@ -484,7 +533,7 @@ export function createHandler(opts: HandlerOptions) {
         const t = now();
         let speech: Speech | null = null;
         try {
-          speech = await synth.synthesize(text, pickVoice(synth, voice), signal);
+          speech = await synth.synthesize(text, pickVoice(synth, voice), signal, speed === undefined ? undefined : { speed });
         } catch (err) {
           if (res.destroyed) throw err;
           note = `tts failed: ${err instanceof Error ? err.message.replace(/\s+/g, " ") : String(err)}`;
@@ -495,21 +544,21 @@ export function createHandler(opts: HandlerOptions) {
 
       if (url.pathname === "/speak") {
         // Voice preview from Settings.
-        const { text, voice, pet } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
-        respond(200, await speak(text.slice(0, 200), voice, pet));
+        const { text, voice, pet, speed } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
+        respond(200, await speak(text.slice(0, 200), voice, pet, speed));
         return;
       }
 
       if (!isAudio) {
-        const { text, history, voice, pet, name } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
+        const { text, history, voice, pet, name, speed, length } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
         historyTurns = history.length;
-        const reply = await opts.replier(text, history, signal, personaFor(opts.pets, pet, name));
-        respond(200, { reply, ...(await speak(reply, voice, pet)) });
+        const reply = await opts.replier(text, history, signal, personaFor(opts.pets, pet, name), replyOptions(length));
+        respond(200, { reply, ...(await speak(reply, voice, pet, speed)) });
         return;
       }
 
       const body = await readBody(req, LIMITS.maxAudioBodyBytes, RECORDING_TOO_LONG);
-      const { audio, audioType, history, voice, pet, name } = await parseAudioBody(body, req.headers["content-type"]);
+      const { audio, audioType, history, voice, pet, name, speed, length } = await parseAudioBody(body, req.headers["content-type"]);
       historyTurns = history.length;
       if (!opts.transcriber) throw new SttUnavailableError("no speech-to-text engine configured");
       const sttStarted = now();
@@ -518,8 +567,8 @@ export function createHandler(opts: HandlerOptions) {
       const transcript = cleanTranscript(raw).slice(0, LIMITS.maxTextChars);
       // Silence or noise: say so instead of asking Claude about nothing.
       if (!transcript) throw new HttpError(422, "I didn't catch that. Try again.");
-      const reply = await opts.replier(transcript, history, signal, personaFor(opts.pets, pet, name));
-      respond(200, { transcript, reply, ...(await speak(reply, voice, pet)) });
+      const reply = await opts.replier(transcript, history, signal, personaFor(opts.pets, pet, name), replyOptions(length));
+      respond(200, { transcript, reply, ...(await speak(reply, voice, pet, speed)) });
     } catch (err) {
       if (err instanceof HttpError) {
         respond(err.status, { error: err.message }, err.status === 413 ? { Connection: "close" } : undefined);
