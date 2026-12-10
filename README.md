@@ -10,6 +10,12 @@ The character *is* the interface. A small animated blob lives on your watch face
 |---|---|---|---|---|
 | ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
 
+| tap → system input sheet | a live reply from the relay |
+|---|---|
+| ![input sheet](docs/screenshots/input-sheet.png) | ![reply](docs/screenshots/reply.png) |
+
+Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40mm).
+
 ## Why
 
 Apple Watch Series 3 is stuck on watchOS 8 and no current AI app supports it. This project gives old watches a second life as a personal AI pendant, installed directly from Xcode (no App Store).
@@ -55,7 +61,7 @@ The app targets **watchOS 8.0** and only uses APIs that exist there. Each delibe
 - `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
 - `Locale.languageCode` (its replacement is watchOS 9+).
 
-The sources are type-checked against `arm64-apple-watchos8.0-simulator`, `arm64_32-apple-watchos8.0` and `armv7k-apple-watchos8.0` with `swiftc -typecheck`, which reports any API newer than watchOS 8.
+The sources are type-checked with `swiftc -typecheck` against `arm64-apple-watchos8.0-simulator`, `arm64_32-apple-watchos8.0` and `armv7k-apple-watchos8.0`, which flags any API newer than watchOS 8. For example, a `NavigationStack` canary fails with "only available in watchOS 9.0 or newer". This checks types and availability only; it doesn't generate `armv7k` code.
 
 ## Requirements
 
@@ -82,7 +88,7 @@ xcodegen generate
 4. Choose the watch as the run destination and press Run. The first install can take several minutes over the phone.
 5. On the watch, open **Muse** → scroll down → **Settings**, and set the relay URL (see below).
 
-The project leaves `ARCHS` at Xcode's standard value. With a watchOS 8.0 deployment target, that standard value includes `armv7k`. If your Xcode build doesn't include `armv7k`, add it under *Build Settings → Architectures*.
+The project leaves `ARCHS` at Xcode's standard value. With the 8.0 target, Xcode 27 tries to build `armv7k` and refuses ("The armv7k architecture is deprecated"), which suggests the standard value includes `armv7k` for watchOS 8 targets. This is unverified on Xcode 26. If the Xcode 26 build has no `armv7k` slice (`lipo -archs` on the app binary), add it under *Build Settings → Architectures*.
 
 ### In the simulator (any recent Xcode)
 
@@ -104,6 +110,7 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 | `-demoReply "…"`, `-demoHeard "…"` | sample texts shown with `-pinState` |
 | `-relayURL http://…` | override the relay URL without opening Settings |
 | `-autoAsk "hello"` | Debug builds only: send one question at launch |
+| `-autoListen YES` | Debug builds only: act as if the character was tapped at launch |
 
 ## Running the relay
 
@@ -120,13 +127,14 @@ The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.
 
 - Put the Mac (or whatever runs the relay) and the watch/iPhone on the **same Wi-Fi**.
 - Use the Mac's **LAN IP**, not `localhost`. The relay listens on `0.0.0.0:8787` and logs the LAN address at startup.
-- **HTTPS and ATS.** watchOS blocks plain HTTP by default (App Transport Security). For development only, the **Debug** configuration merges `WatchApp/Config/Info-Debug.plist`, which sets `NSAllowsLocalNetworking`. That lets the app reach `http://<LAN IP>:8787` (tested in the simulator). **Release** builds have no ATS exception and need an `https://` relay, e.g. behind a reverse proxy or a tunnel such as Cloudflare Tunnel or Tailscale Funnel.
+- **HTTPS and ATS.** watchOS blocks plain HTTP by default (App Transport Security). For development only, the **Debug** configuration merges `WatchApp/Config/Info-Debug.plist`, which sets `NSAllowsLocalNetworking`. That lets the app reach `http://<LAN IP>:8787` (tested in the watchOS 27.2 simulator, not yet on watchOS 8). **Release** builds have no ATS exception and need an `https://` relay, e.g. behind a reverse proxy or a tunnel such as Cloudflare Tunnel or Tailscale Funnel.
 - If the relay is reachable from the internet, set `MUSE_SECRET` and enter the same value in the watch's Settings.
 
 ## Not verified yet
 
 - Install and run on a real Series 3 (watchOS 8.8.x, `armv7k`): no Xcode 26 on the build Mac.
-- The dictation sheet opened from the character tap on watchOS 8 (the `TextField` fallback is there in case `visibleInterfaceController` is nil under the SwiftUI lifecycle).
+- The dictation sheet opened from the character tap on watchOS 8. On the watchOS 27.2 simulator the tap opens the system input sheet; dictation itself isn't available there. If `visibleInterfaceController` is nil on watchOS 8, the status line points at the **Ask Pip…** field instead. That field path hasn't been driven by hand yet.
+- That the single-target watch-only app shape (`WKApplication` + `WKWatchOnly`) installs and launches on watchOS 8.
 - Speech volume and quality through the Series 3 speaker, and which voices watchOS 8 offers.
 - Real Claude replies through the relay (only mock mode was exercised so far).
 

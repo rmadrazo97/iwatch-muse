@@ -28,6 +28,7 @@ final class AssistantModel: ObservableObject {
     private let speaker = Speaker()
     private var history: [Turn] = []
     private var errorResetTask: Task<Void, Never>?
+    private var speakingTimeout: Task<Void, Never>?
     private let maxHistoryTurns = 8
 
     init(settings: MuseSettings) {
@@ -46,6 +47,10 @@ final class AssistantModel: ObservableObject {
         // full relay round trip can be exercised in the simulator without typing.
         if pinnedState == nil, let question = args.string(forKey: "autoAsk"), !question.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.submit(question) }
+        }
+        // `-autoListen YES` acts like a tap on the character at launch.
+        if pinnedState == nil, args.bool(forKey: "autoListen") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.startListening() }
         }
         #endif
 
@@ -72,10 +77,14 @@ final class AssistantModel: ObservableObject {
         speaker.stop()
 
         guard let controller = WKExtension.shared().visibleInterfaceController else {
+            // No interface controller to present from: point at the text field,
+            // which opens the same system input sheet.
             needsTextFieldInput = true
+            WKInterfaceDevice.current().play(.directionDown)
             return
         }
 
+        needsTextFieldInput = false
         state = .listening
         WKInterfaceDevice.current().play(.start)
         controller.presentTextInputController(withSuggestions: nil, allowedInputMode: .plain) { [weak self] results in
@@ -91,13 +100,6 @@ final class AssistantModel: ObservableObject {
         }
     }
 
-    /// Called by the `TextField` path when the user starts typing/dictating.
-    func beginTextFieldInput() {
-        guard pinnedState == nil, state != .thinking else { return }
-        speaker.stop()
-        state = .listening
-    }
-
     func cancelListening() {
         if state == .listening { state = .idle }
     }
@@ -111,6 +113,9 @@ final class AssistantModel: ObservableObject {
             return
         }
         heard = text
+        needsTextFieldInput = false
+        speaker.stop()
+        speakingTimeout?.cancel()
         errorResetTask?.cancel()
         state = .thinking
         WKInterfaceDevice.current().play(.click)
@@ -126,6 +131,7 @@ final class AssistantModel: ObservableObject {
                 self.lastWordAt = Date()
                 WKInterfaceDevice.current().play(.success)
                 self.speaker.speak(answer, voiceIdentifier: self.settings.voiceIdentifier)
+                self.scheduleSpeakingTimeout(for: answer)
             } catch {
                 self.showError(error)
             }
@@ -140,6 +146,19 @@ final class AssistantModel: ObservableObject {
 
     func previewVoice() {
         speaker.speak("Hi, I'm \(settings.displayName).", voiceIdentifier: settings.voiceIdentifier)
+    }
+
+    /// Safety net: if the synthesizer never reports that it finished (no audio
+    /// route, muted, simulator quirks), return to idle after a generous estimate.
+    private func scheduleSpeakingTimeout(for text: String) {
+        speakingTimeout?.cancel()
+        let words = text.split(separator: " ").count
+        let seconds = UInt64(min(60, 4 + words))
+        speakingTimeout = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            guard !Task.isCancelled, let self = self, self.pinnedState == nil, self.state == .speaking else { return }
+            self.state = .idle
+        }
     }
 
     private func remember(user: String, assistant: String) {

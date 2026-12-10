@@ -22,19 +22,18 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { assistant.startListening() }
 
-                Text(statusLine)
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-
-                if !assistant.reply.isEmpty && assistant.state != .error {
+                if showsReply {
                     Text(assistant.reply)
                         .font(.body)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 2)
                 }
+
+                Text(statusLine)
+                    .font(.footnote)
+                    .foregroundColor(assistant.needsTextFieldInput ? .yellow : .secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
 
                 // watchOS8: tapping a TextField opens the system input sheet
                 // (dictation, scribble). It is the fallback when the dictation
@@ -58,14 +57,20 @@ struct ContentView: View {
         .onReceive(batteryTimer) { _ in assistant.refreshBattery() }
     }
 
+    private var showsReply: Bool {
+        !assistant.reply.isEmpty && (assistant.state == .speaking || assistant.state == .idle)
+    }
+
     private var characterHeight: CGFloat {
-        // Fill most of the first screen (Series 3: 136×170 or 156×195 points).
-        WKInterfaceDevice.current().screenBounds.height * 0.62
+        // Fill most of the first screen (Series 3: 136×170 or 156×195 points),
+        // and make room for the reply text when there is one.
+        WKInterfaceDevice.current().screenBounds.height * (showsReply ? 0.45 : 0.62)
     }
 
     private var statusLine: String {
         switch assistant.state {
         case .idle:
+            if assistant.needsTextFieldInput { return "Tap the field below to talk" }
             if assistant.isCharging { return "Mmm, charging. Tap me to talk." }
             return assistant.heard.isEmpty ? "Tap me to talk" : "You: \(assistant.heard)"
         case .listening: return "Listening…"

@@ -131,7 +131,8 @@ export function toSpeakable(text: string): string {
 
 export function claudeReplier(opts: ClaudeOptions): Replier {
   // Reads ANTHROPIC_API_KEY (or other SDK credentials) from the environment.
-  const client = opts.client ?? new Anthropic();
+  // The watch gives up after 30 s, so fail faster than the SDK default (10 min, 2 retries).
+  const client = opts.client ?? new Anthropic({ timeout: 20_000, maxRetries: 1 });
   return async (text, history) => {
     const response = await client.messages.create({
       model: opts.model,
