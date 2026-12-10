@@ -36,7 +36,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// Plays a relay voice clip. Returns its duration, or nil if it couldn't be
     /// played and on-device speech was used instead.
     @discardableResult
-    func play(_ audio: Data, fallbackText: String, voiceIdentifier: String) -> TimeInterval? {
+    func play(_ audio: Data, fallbackText: String, voiceIdentifier: String,
+              rate: Float = AVSpeechUtteranceDefaultSpeechRate) -> TimeInterval? {
         stop()
         configureSession()
         do {
@@ -48,12 +49,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
             startMetering()
             return player.duration
         } catch {
-            speak(fallbackText, voiceIdentifier: voiceIdentifier)
+            speak(fallbackText, voiceIdentifier: voiceIdentifier, rate: rate)
             return nil
         }
     }
 
-    func speak(_ text: String, voiceIdentifier: String) {
+    /// `rate` follows Settings → Voice → Speed (the relay applies it to its own clips).
+    func speak(_ text: String, voiceIdentifier: String, rate: Float = AVSpeechUtteranceDefaultSpeechRate) {
         stop()
         configureSession()
         let utterance = AVSpeechUtterance(string: text)
@@ -62,7 +64,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         } else {
             utterance.voice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
         }
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, rate))
         current = utterance
         synthesizer.speak(utterance)
     }

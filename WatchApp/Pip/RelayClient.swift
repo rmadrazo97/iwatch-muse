@@ -52,11 +52,19 @@ struct RelayClient {
         /// The user's pet and the name they gave it; the relay adds its personality.
         let pet: String?
         let name: String?
+        /// Optional speech speed and reply length from Settings. Left out
+        /// (nil) when they're the defaults, so the request is the same as before.
+        var speed: Double? = nil
+        var length: String? = nil
     }
 
     /// The user's pet, sent with every question so the relay can answer in character.
     var petID: String?
     var petName: String?
+    /// Speech speed for the relay voice (nil = the relay's normal pace).
+    var speed: Double?
+    /// "short" for extra-short replies (nil = normal).
+    var length: String?
 
     private struct AskResponse: Decodable {
         let transcript: String?
@@ -77,7 +85,8 @@ struct RelayClient {
     func ask(_ text: String, history: [Turn], voice: String) async throws -> Answer {
         var request = try makeRequest(path: "/ask")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: history, voice: voice, pet: petID, name: petName))
+        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: history, voice: voice, pet: petID, name: petName,
+                                                            speed: speed, length: length))
 
         let (data, response) = try await session.data(for: request)
         let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
@@ -101,7 +110,8 @@ struct RelayClient {
         var request = try makeRequest(path: "/speak")
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: [], voice: voice, pet: petID, name: petName))
+        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: [], voice: voice, pet: petID, name: petName,
+                                                            speed: speed))
         let (data, response) = try await session.data(for: request)
         let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
         try check(response, error: decoded?.error)
@@ -122,7 +132,7 @@ struct RelayClient {
         append("\r\n--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"voice\"\r\n\r\n")
         append(voice)
-        for (field, value) in [("pet", petID), ("name", petName)] {
+        for (field, value) in [("pet", petID), ("name", petName), ("speed", speed.map { String($0) }), ("length", length)] {
             guard let value = value else { continue }
             append("\r\n--\(boundary)\r\n")
             append("Content-Disposition: form-data; name=\"\(field)\"\r\n\r\n")
@@ -143,6 +153,29 @@ struct RelayClient {
         try check(response, error: decoded?.error)
         let transcript = decoded?.transcript?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return (transcript, Answer(reply: try nonEmpty(decoded?.reply), audio: decoded?.audioData))
+    }
+
+    /// Settings → Test connection. `GET /health` says the relay is up (no secret
+    /// needed); `GET /voices` then checks the shared secret. Returns the round
+    /// trip of the first call in milliseconds.
+    func testConnection() async throws -> Int {
+        var health = try makeRequest(path: "/health")
+        health.httpMethod = "GET"
+        health.timeoutInterval = 8
+        let started = Date()
+        let (_, healthResponse) = try await session.data(for: health)
+        let ms = Int(Date().timeIntervalSince(started) * 1000)
+        try check(healthResponse, error: nil)
+        var authed = try makeRequest(path: "/voices")
+        authed.httpMethod = "GET"
+        authed.timeoutInterval = 8
+        let (data, response) = try await session.data(for: authed)
+        if let http = response as? HTTPURLResponse, http.statusCode == 401 {
+            throw RelayError.http(401, "Reachable, but the shared secret is wrong.")
+        }
+        struct ErrorBody: Decodable { let error: String? }
+        try check(response, error: (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error)
+        return ms
     }
 
     /// `POST {relayURL}/warmup`, sent when recording starts so the relay's

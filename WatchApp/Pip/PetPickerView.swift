@@ -88,7 +88,7 @@ struct PetPickerView: View {
     #endif
 
     private func choose(_ pet: Pet) {
-        WKInterfaceDevice.current().play(.click)
+        Haptics.play(.click)
         chosen = pet
     }
 
@@ -96,7 +96,7 @@ struct PetPickerView: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         settings.characterName = String((trimmed.isEmpty ? pet.defaultName : trimmed).prefix(20))
         settings.petID = pet.id
-        WKInterfaceDevice.current().play(.success)
+        Haptics.play(.success)
         // Fetch only this pet's art; the blob in its colours shows until then (or offline).
         let client = settings.relayClient()
         Task { await pets.download(petID: pet.id, client: client) }
