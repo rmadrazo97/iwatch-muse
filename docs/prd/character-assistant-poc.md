@@ -76,7 +76,7 @@ The relay sanitizes history (known roles only, merged repeats, starts on user an
 
 - `ANTHROPIC_API_KEY` lives only in the relay's environment; `.env` is git-ignored and `.env.example` has no values.
 - The shared secret is compared in constant time. The relay logs no user text.
-- **No open relay by default.** The relay binds `0.0.0.0` so the watch can reach it on the LAN. Outside mock mode it refuses to start unless `MUSE_SECRET` is set, `HOST` is loopback, or `ALLOW_OPEN=1` is set explicitly. Concurrency and per-minute caps limit cost exposure.
+- **No open relay by default.** The relay binds `127.0.0.1` by default; `HOST=0.0.0.0` lets a watch reach it on the LAN. Outside mock mode it refuses to start unless `MUSE_SECRET` is set, `HOST` is loopback, or `ALLOW_OPEN=1` is set explicitly. Concurrency and per-minute caps limit cost exposure.
 - ATS: the Debug configuration adds `NSAllowsLocalNetworking` (plain HTTP to local hostnames). Release has no exception, so hostnames need HTTPS. **ATS does not cover bare IP addresses.** A Release build reached `http://<LAN IP>` in the watchOS 27.2 simulator, so traffic to an IP is plain HTTP in any configuration. The README warns that the questions, replies and secret are readable on that network.
 
 ## 9. Platform constraints

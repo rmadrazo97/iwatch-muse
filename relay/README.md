@@ -181,7 +181,7 @@ The system prompt (in `src/relay.ts`) asks for one or two short spoken sentences
 
 ## Reaching it from the watch
 
-Set `HOST=0.0.0.0` and `MUSE_SECRET`, use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#reaching-the-relay-from-the-watch) for the ATS details. Plain HTTP is readable by anyone on the network, so for anything beyond your home Wi-Fi put the relay behind HTTPS.
+Set `HOST=0.0.0.0` and `MUSE_SECRET`, use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#building-for-a-real-series-3) for the ATS details. Plain HTTP is readable by anyone on the network, so for anything beyond your home Wi-Fi put the relay behind HTTPS.
 
 ## Guard rails
 

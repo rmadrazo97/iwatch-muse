@@ -319,4 +319,4 @@ See [SECURITY.md](SECURITY.md) for how to report a problem and what to do if you
 
 ## License
 
-**Not chosen yet.** The project owner hasn't decided on a license, so for now no license is granted: all rights are reserved by the author. A license will be added before this leaves the proof-of-concept stage. The third-party models and libraries above keep their own licenses.
+**Not chosen yet.** The project owner hasn't decided on a license, so for now no license is granted and all rights are reserved by the author. The third-party models and libraries above keep their own licenses.
