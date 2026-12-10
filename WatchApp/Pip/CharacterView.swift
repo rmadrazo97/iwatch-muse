@@ -385,8 +385,11 @@ struct LiveCharacterView: View {
     @State private var isVisible = true
 
     private var frameInterval: Double {
-        // Pet art moves with the bob below as well as its frames; 15 fps keeps the bob smooth.
-        if let frames = animations[state], !frames.images.isEmpty { return 1.0 / max(frames.fps, 15) }
+        if let frames = animations[state], frames.count > 0 {
+            // Rendered loops redraw only at their own frame rate (6-12 fps); a
+            // single still moves with the bob below, which needs 15 fps to look smooth.
+            return 1.0 / (frames.isLoop ? frames.fps : max(frames.fps, 15))
+        }
         return state == .speaking || state == .listening ? 1.0 / 20.0 : 1.0 / 10.0
     }
 
@@ -395,18 +398,27 @@ struct LiveCharacterView: View {
                                 paused: !isVisible || scenePhase != .active)) { context in
             let now = context.date
             let time = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
-            if let frames = animations[state], !frames.images.isEmpty {
-                // Pet art: loop the state's frames at the manifest's frame rate,
-                // with a light scale and bob per state (no faked frames).
-                let index = Int(time * frames.fps) % frames.images.count
-                let motion = PetMotion(state: state, time: time, sinceWord: now.timeIntervalSince(mouth.lastWordAt))
-                Image(uiImage: frames.images[index])
-                    .resizable()
-                    .scaledToFit()
-                    .scaleEffect(x: motion.scaleX, y: motion.scaleY, anchor: .bottom)
-                    .rotationEffect(.degrees(motion.tilt), anchor: .bottom)
-                    .offset(y: motion.lift)
-                    .opacity(state == .error ? 0.75 : 1)
+            if let frames = animations[state], frames.count > 0 {
+                let sinceWord = now.timeIntervalSince(mouth.lastWordAt)
+                if frames.isLoop {
+                    // Rendered loop: the motion is in the frames.
+                    if let image = frames.image(PetLoop.index(state: state, frames: frames, time: time, sinceWord: sinceWord)) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .opacity(state == .error ? 0.8 : 1)
+                    }
+                } else if let image = frames.image(0) {
+                    // A single still: a light scale and bob per state.
+                    let motion = PetMotion(state: state, time: time, sinceWord: sinceWord)
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .scaleEffect(x: motion.scaleX, y: motion.scaleY, anchor: .bottom)
+                        .rotationEffect(.degrees(motion.tilt), anchor: .bottom)
+                        .offset(y: motion.lift)
+                        .opacity(state == .error ? 0.75 : 1)
+                }
             } else {
                 CharacterView(state: state,
                               basePalette: palette,
@@ -420,10 +432,22 @@ struct LiveCharacterView: View {
     }
 }
 
-/// The light movement given to a pet's still: a slow breathing bob when idle,
-/// perking up when listening, a sway when thinking, a squash on each spoken
-/// word and a droop on errors. Real breathing, blinking and talking frames come
-/// later from the art pipeline.
+/// Which frame of a rendered loop to show. Most states loop at their frame
+/// rate; speaking plays its squash once per word the voice says, and rests on
+/// the first frame between words (or chatters along if the voice sends no word
+/// events).
+enum PetLoop {
+    static func index(state: CharacterState, frames: FrameAnimation, time: Double, sinceWord: Double) -> Int {
+        guard state == .speaking else { return Int(time * frames.fps) }
+        let squash = Double(frames.count) / frames.fps
+        if sinceWord < squash { return Int(sinceWord * frames.fps) }
+        return sinceWord > 1.5 ? Int(time * frames.fps) : 0
+    }
+}
+
+/// The light movement given to a pet's single still (pets without rendered
+/// loops): a slow breathing bob when idle, perking up when listening, a sway
+/// when thinking, a squash on each spoken word and a droop on errors.
 struct PetMotion {
     var scaleX: CGFloat = 1
     var scaleY: CGFloat = 1

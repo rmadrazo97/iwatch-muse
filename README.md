@@ -12,11 +12,21 @@ It's an original take on the "AI pet charm" idea (in the spirit of the Muse Char
 |---|---|---|---|
 | ![Pet picker](docs/screenshots/pet-picker.png) | ![Naming a pet](docs/screenshots/pet-naming.png) | ![Luna on the home screen](docs/screenshots/pet-main.png) | ![Luna answering a question](docs/screenshots/pet-reply.png) |
 
-**Spin your pet** with the Digital Crown:
+**Sunny in 3D.** Sunny is rendered from a 3D model: it breathes, perks up while it listens, sways while it thinks and squashes on every word it says.
+
+| home | talking |
+|---|---|
+| ![Sunny, rendered in 3D, on the home screen](docs/screenshots/sunny-home.png) | ![Sunny answering a question](docs/screenshots/sunny-talking.png) |
+
+**Spin your pet** with the Digital Crown, all the way round in 36 steps:
+
+![Sunny's turntable: front, three-quarter, side, back, other side, other three-quarter](docs/screenshots/sunny-spin.png)
+
+The concept-art pets spin on six views:
 
 ![Luna's turntable: front, three-quarter, side, back, other side, other three-quarter](docs/screenshots/pet-spin.png)
 
-Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40 mm).
+Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40 mm; the Sunny ones on an Apple Watch SE 3).
 
 ## Contents
 
@@ -39,7 +49,8 @@ Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40 mm).
 - **Push-to-talk voice.** Tap the pet and talk. The watch records a small audio clip and sends it to the relay on your Mac, which transcribes it locally with **NVIDIA Parakeet** (or whisper.cpp).
 - **Claude replies.** The relay asks Claude for a short, spoken-style answer, in the voice and personality of your pet and using the name you gave it.
 - **A natural voice.** The relay speaks the reply with **Kokoro**, a small local text-to-speech model, and the watch plays it while the pet's mouth follows along. Each pet has its own voice. If there's no clip (other languages, or no voice set up), the watch uses its built-in voice.
-- **Crown spin.** Turn the Digital Crown to spin your pet around on a six-view turntable.
+- **3D pets.** Sunny is rendered from a 3D model: breathing, perking up to listen, swaying while it thinks, a squash on every spoken word and a droop on errors, all short loops at 6–12 fps. The other pets use stills cut from their concept art until their models arrive.
+- **Crown spin.** Turn the Digital Crown to spin your pet all the way around (36 rendered views for Sunny, six for the others).
 - **Typing fallback.** Long-press the pet for the system dictation/scribble sheet, or use the text field.
 - **Built for watchOS 8.** Only APIs that exist on watchOS 8 are used, and the animation is capped at 20 fps for the Series 3.
 - **Works offline-ish.** Without the relay, each pet falls back to a SwiftUI-drawn jelly blob in its colours, and the watch tells you it can't reach the relay.
@@ -80,7 +91,8 @@ WatchApp/   watch-only SwiftUI app (XcodeGen project.yml + generated Pip.xcodepr
 relay/      the relay: Node/TypeScript server + Python speech worker (Parakeet, Kokoro)
 relay/pets/ the pet catalog (pets.json) and art packs the watch downloads
 docs/       screenshots, AI-generated concept art, the POC product doc
-scripts/    make_pet_art.py: cuts the concept art into watch-sized stills
+scripts/    render_pet_frames.py: renders a pet's 3D model (Blender) into its loops and turntable
+            make_pet_art.py: cuts the concept art into watch-sized stills
 ```
 
 The relay's API, limits and engines are documented in [relay/README.md](relay/README.md).
@@ -135,7 +147,7 @@ Set them in Xcode (Scheme → Run → Arguments) or with `xcrun simctl launch <d
 | `-autoListen YES` | Debug builds only: start recording at launch, as if the pet was tapped |
 | `-autoDictate YES` | Debug builds only: open the system input sheet at launch |
 | `-demoPetPage 4`, `-demoChoosePet coco`, `-demoPetName "Sparky"` | Debug builds only: drive the first-run pet picker without taps |
-| `-demoSpin 2` | Debug builds only: open the spin screen on that turntable view (`simctl` can't turn the crown) |
+| `-demoSpin 9` | Debug builds only: open the spin screen on that turntable view (0 is the front; Sunny has 36 views, 10 degrees apart, the others 6) (`simctl` can't turn the crown) |
 | `-forceTextFieldFallback YES` | Debug builds only: act as if the dictation sheet can't be shown |
 
 </details>
@@ -275,7 +287,7 @@ iwatch-muse uses these models and libraries. They are downloaded at setup time, 
 
 **Parakeet attribution (CC-BY-4.0):** speech recognition uses *Parakeet TDT 0.6B v3* by NVIDIA, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model is used unmodified, converted to MLX by the mlx-community.
 
-**Pet art:** the eight pets are original characters. Their concept art was generated with **Google Gemini** and approved by the project owner; see [docs/concepts](docs/concepts/README.md). [`scripts/make_pet_art.py`](scripts/make_pet_art.py) cuts it into the watch's stills. Claude is a product of Anthropic.
+**Pet art:** the eight pets are original characters. Their concept art was generated with **Google Gemini** and approved by the project owner; see [docs/concepts](docs/concepts/README.md). [`scripts/make_pet_art.py`](scripts/make_pet_art.py) cuts it into the watch's stills. **Sunny's 3D model was generated with [Tripo AI](https://www.tripo3d.ai/)** from that concept art and rendered with [Blender](https://www.blender.org/) (GPL; used as a tool, nothing of it ships) by [`scripts/render_pet_frames.py`](scripts/render_pet_frames.py); see [3D pets](docs/concepts/README.md#3d-pets). Claude is a product of Anthropic.
 
 ## Roadmap
 

@@ -16,7 +16,7 @@ import {
   type MessagesClient,
   type Replier,
 } from "../src/relay.ts";
-import { cleanPetName, loadPets, personaFor, type Persona } from "../src/pets.ts";
+import { buildPack, cleanPetName, findPet, loadPets, MAX_PACK_BYTES, PET_STATES, personaFor, type Persona } from "../src/pets.ts";
 import { mockSynthesizer, type Synthesizer } from "../src/tts.ts";
 import { mockTranscriber } from "../src/stt.ts";
 
@@ -33,19 +33,40 @@ async function withServer(opts: Partial<HandlerOptions>, fn: (base: string) => P
   }
 }
 
-test("the shipped catalog has the 8 pets, each with a front still and a 6-view turntable", async () => {
+test("the shipped catalog has the 8 pets: Sunny rendered in 3D, the others cut from concept art", async () => {
   const catalog = await loadPets(petsDir);
   assert.equal(catalog.pets.length, 8);
   assert.deepEqual(
     catalog.pets.map((p) => p.defaultName),
     ["Pip", "Mochi", "Luna", "Skye", "Sunny", "Coco", "Tide", "Biscuit"],
   );
+  const rendered = new Set(["sunny"]); // made by scripts/render_pet_frames.py
   for (const pet of catalog.pets) {
-    assert.deepEqual(pet.states.idle.frames, ["front.jpg"]);
-    assert.equal(pet.turntable?.frameCount, 6);
     assert.equal(pet.thumb, "thumb.jpg");
     assert.ok(pet.personality.length > 10);
+    if (rendered.has(pet.id)) {
+      // 36 turntable views from the front, and short loops at a low frame rate.
+      assert.equal(pet.turntable?.frameCount, 36);
+      assert.equal(pet.turntable?.frames[0], "front.jpg");
+      for (const state of PET_STATES) {
+        const set = pet.states[state];
+        assert.ok(set.frameCount >= 2 && set.frameCount <= 12 && set.fps <= 12, `${pet.id} ${state}`);
+      }
+    } else {
+      assert.deepEqual(pet.states.idle.frames, ["front.jpg"]);
+      assert.equal(pet.turntable?.frameCount, 6);
+    }
   }
+});
+
+test("Sunny's rendered pack fits the relay cap, with each file once", async () => {
+  const catalog = await loadPets(petsDir);
+  const sunny = findPet(catalog, "sunny")!;
+  const pack = await buildPack(catalog, sunny);
+  const paths = new Set([...PET_STATES.flatMap((s) => sunny.states[s].frames), ...sunny.turntable!.frames]);
+  assert.deepEqual(Object.keys(pack.frames).sort(), [...paths].sort());
+  const bytes = Object.values(pack.frames).reduce((n, b64) => n + Buffer.from(b64, "base64").length, 0);
+  assert.ok(bytes < MAX_PACK_BYTES, `sunny's pack is ${bytes} bytes`);
 });
 
 test("GET /pets lists pets without their prompt text; GET /pets/<id>/pack serves one", async () => {

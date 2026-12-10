@@ -16,4 +16,18 @@ AI-generated original concept art for the eight iwatch-muse pets, made with Goog
 
 Each turnaround is 3061×1312 with four views on black, left to right: front, three-quarter, side and back.
 
-[`scripts/make_pet_art.py`](../../scripts/make_pet_art.py) cuts them into the watch's pet art in `relay/pets/<id>/` (front still, turntable views and picker thumbnail). Smooth animation frames (breathing, blinking, talking) will come later from AI video or 3D.
+[`scripts/make_pet_art.py`](../../scripts/make_pet_art.py) cuts them into the watch's pet art in `relay/pets/<id>/` (front still, turntable views and picker thumbnail). Pets with a 3D model get rendered frames instead (below).
+
+## 3D pets
+
+Sunny's 3D model was generated with **[Tripo AI](https://www.tripo3d.ai/)** (model H3.5) from the Sunny concept art: a GLB export of about 157 MB, 4.9 million triangles with real geometric fur and a 4K PBR texture. It is too big for git, so it is **not in this repo**: it lives outside it, in `~/Desktop/dev/iwatch-muse-concepts/sunny-tripo.glb` on the owner's Mac. More pets will follow as `<pet>-tripo.glb` in the same folder.
+
+[`scripts/render_pet_frames.py`](../../scripts/render_pet_frames.py) renders a model with Blender (Cycles on the GPU, full mesh, no decimation needed) into `relay/pets/<pet>/` and updates that pet's entry in `relay/pets/pets.json`, bumping its `packVersion`:
+
+```sh
+brew install --cask blender
+blender -b -P scripts/render_pet_frames.py -- sunny          # reads ~/Desktop/dev/iwatch-muse-concepts/sunny-tripo.glb
+blender -b -P scripts/render_pet_frames.py -- coco --glb /path/to/coco-tripo.glb
+```
+
+Every frame uses one camera on pure black under soft studio light. The model isn't rigged, so the state loops move the whole model: breathing (idle), perking up (listening), a sway and look-around (thinking), a squash and stretch per syllable (speaking) and a droop (error). On an M2 Max a full run takes about 10 minutes (77 frames at about 7 s each with 64 samples; the first run on a machine adds a minute or two to compile the GPU kernels).
