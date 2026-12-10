@@ -21,6 +21,7 @@
 //                      auto = kokoro on Apple Silicon when .venv-speech exists, else none (the
 //                      watch speaks on-device); MOCK=1 defaults to mock. See README "Text to speech".
 //   KOKORO_VOICE       default af_heart; KOKORO_SPEED default 1.0
+//   PETS_DIR           pet catalog and art, default pets/ (pets.json)
 
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
@@ -30,6 +31,7 @@ import { claudeReplier, createHandler, mockReplier } from "./relay.ts";
 import { mockTranscriber, parakeetTranscriber, parakeetWarmUp, whisperTranscriber, type Transcriber } from "./stt.ts";
 import { kokoroSynthesizer, kokoroWarmUp, mockSynthesizer, type Synthesizer } from "./tts.ts";
 import { PythonWorker } from "./worker.ts";
+import { loadPets } from "./pets.ts";
 
 /** Reads a positive integer from the environment, or exits with a clear message. */
 function positiveInt(name: string, fallback: number): number {
@@ -134,6 +136,13 @@ function makeSynthesizer(): Synthesizer | undefined {
   });
 }
 const synthesizer = makeSynthesizer();
+// The pet catalog (pets/pets.json). A broken file stops the relay with a clear message.
+const petsDir = process.env.PETS_DIR ?? `${relayDir}pets`;
+const pets = await loadPets(petsDir).catch((err: Error) => {
+  console.error(`Couldn't load the pets: ${err.message}`);
+  process.exit(1);
+});
+
 // Load the models as soon as the relay starts, not on the first question.
 speechWorker?.ensureReady().catch((err) => log(`speech worker not ready: ${err instanceof Error ? err.message : err}`));
 const server = createServer(
@@ -141,6 +150,7 @@ const server = createServer(
     replier,
     transcriber,
     synthesizer,
+    pets,
     secret,
     log,
     maxConcurrent,
@@ -151,6 +161,7 @@ const server = createServer(
 server.listen(port, host, () => {
   log(`iwatch-muse relay listening on http://${host}:${port} (${mock ? "MOCK mode" : `model ${model}, effort ${effort}`})`);
   log(`Speech to text for /ask-audio: ${transcriber.name}`);
+  log(`Pets: ${pets.pets.map((p) => p.defaultName).join(", ")}`);
   log(`Reply voice: ${synthesizer ? `${synthesizer.name} (default ${synthesizer.defaultVoice})` : "none (the watch speaks on-device)"}`);
   log(secret ? "Shared secret required (X-Muse-Secret)." : "No shared secret set (MUSE_SECRET): anyone who can reach this port can use the relay.");
   const lan = Object.values(networkInterfaces())

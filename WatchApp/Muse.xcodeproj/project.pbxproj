@@ -9,9 +9,12 @@
 /* Begin PBXBuildFile section */
 		02573DAF57C3D83C692762C6 /* Speaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDD6F1BBBF80248364837BD8 /* Speaker.swift */; };
 		0E58A15904829B908F24E5F8 /* MuseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922674B410164ED7298F5EC8 /* MuseApp.swift */; };
+		112BBA38780A02C18C079B4B /* pets.json in Resources */ = {isa = PBXBuildFile; fileRef = F8BC3B812F32918ECF74E79C /* pets.json */; };
+		21C5AF622F182E19541BB55F /* PetPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B48880ADF1D3E33B76631A7 /* PetPickerView.swift */; };
 		2473C09BEFFB2114C204CEED /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3BD1D8E0CD37B5DEEEBC80 /* Recorder.swift */; };
 		5AFF529C29F7BAF7A0A0EFCD /* RelayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEAE32FC384218E5022637F /* RelayClient.swift */; };
 		6242AC3BC97CF23CBBDABDE9 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16710B21A208DBEB2144A09C /* ContentView.swift */; };
+		7CCE3C7815A8A183C11EB902 /* Pets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D746584D05937F4C25BE8BD /* Pets.swift */; };
 		86274E0C97230CB8D57B6F00 /* MuseSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */; };
 		8696CECD22B0E75E1D198E09 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDAB1149398A4346FAF448A /* SettingsView.swift */; };
 		8CBF3DD10834D235C477EA56 /* AssistantModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F97BCF1BDABD832B460D7A /* AssistantModel.swift */; };
@@ -21,6 +24,8 @@
 /* Begin PBXFileReference section */
 		16710B21A208DBEB2144A09C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		283E9E25EF6870F23A83A5D0 /* CharacterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterView.swift; sourceTree = "<group>"; };
+		4B48880ADF1D3E33B76631A7 /* PetPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetPickerView.swift; sourceTree = "<group>"; };
+		4D746584D05937F4C25BE8BD /* Pets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pets.swift; sourceTree = "<group>"; };
 		80F97BCF1BDABD832B460D7A /* AssistantModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantModel.swift; sourceTree = "<group>"; };
 		922674B410164ED7298F5EC8 /* MuseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuseApp.swift; sourceTree = "<group>"; };
 		9BDAB1149398A4346FAF448A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -29,6 +34,7 @@
 		BC19E4BC618EC6F5DCBECB53 /* Muse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Muse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CDD6F1BBBF80248364837BD8 /* Speaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speaker.swift; sourceTree = "<group>"; };
 		E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuseSettings.swift; sourceTree = "<group>"; };
+		F8BC3B812F32918ECF74E79C /* pets.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pets.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -40,6 +46,8 @@
 				16710B21A208DBEB2144A09C /* ContentView.swift */,
 				922674B410164ED7298F5EC8 /* MuseApp.swift */,
 				E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */,
+				4B48880ADF1D3E33B76631A7 /* PetPickerView.swift */,
+				4D746584D05937F4C25BE8BD /* Pets.swift */,
 				AC3BD1D8E0CD37B5DEEEBC80 /* Recorder.swift */,
 				9BEAE32FC384218E5022637F /* RelayClient.swift */,
 				9BDAB1149398A4346FAF448A /* SettingsView.swift */,
@@ -48,12 +56,38 @@
 			path = Muse;
 			sourceTree = "<group>";
 		};
+		A40E4F669E2083C6B7ED63F4 /* relay */ = {
+			isa = PBXGroup;
+			children = (
+				BDA5DC292ADE14EC243028A9 /* pets */,
+			);
+			path = relay;
+			sourceTree = "<group>";
+		};
+		BDA5DC292ADE14EC243028A9 /* pets */ = {
+			isa = PBXGroup;
+			children = (
+				F8BC3B812F32918ECF74E79C /* pets.json */,
+			);
+			path = pets;
+			sourceTree = "<group>";
+		};
 		D3B9079108E669B43AAD302F = {
 			isa = PBXGroup;
 			children = (
 				22D6D14501CF74A791AA6C50 /* Muse */,
+				FC044590474B2637458F168E /* poc-character-assistant */,
 				FF2D9FB2135888FE5073E6D9 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		FC044590474B2637458F168E /* poc-character-assistant */ = {
+			isa = PBXGroup;
+			children = (
+				A40E4F669E2083C6B7ED63F4 /* relay */,
+			);
+			name = "poc-character-assistant";
+			path = ..;
 			sourceTree = "<group>";
 		};
 		FF2D9FB2135888FE5073E6D9 /* Products */ = {
@@ -72,6 +106,7 @@
 			buildConfigurationList = 7541B1243E60ECA620E9D36D /* Build configuration list for PBXNativeTarget "Muse" */;
 			buildPhases = (
 				372BEA2738D3B462EC02C25C /* Sources */,
+				94123EF6E967EA25B49BADE7 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -118,6 +153,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		94123EF6E967EA25B49BADE7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				112BBA38780A02C18C079B4B /* pets.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		372BEA2738D3B462EC02C25C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -128,6 +174,8 @@
 				6242AC3BC97CF23CBBDABDE9 /* ContentView.swift in Sources */,
 				0E58A15904829B908F24E5F8 /* MuseApp.swift in Sources */,
 				86274E0C97230CB8D57B6F00 /* MuseSettings.swift in Sources */,
+				21C5AF622F182E19541BB55F /* PetPickerView.swift in Sources */,
+				7CCE3C7815A8A183C11EB902 /* Pets.swift in Sources */,
 				2473C09BEFFB2114C204CEED /* Recorder.swift in Sources */,
 				5AFF529C29F7BAF7A0A0EFCD /* RelayClient.swift in Sources */,
 				8696CECD22B0E75E1D198E09 /* SettingsView.swift in Sources */,

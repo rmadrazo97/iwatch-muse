@@ -26,6 +26,10 @@ targets:
     platform: watchOS
     sources:
       - path: Muse
+      # The pet catalog (names, colours, voices; no art) so the first-run picker
+      # works before the relay is reachable. One source of truth with the relay.
+      - path: ../relay/pets/pets.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: Muse

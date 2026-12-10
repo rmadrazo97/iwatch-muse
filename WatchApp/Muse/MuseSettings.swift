@@ -1,20 +1,6 @@
 import Foundation
 import AVFoundation
 
-/// The character's colour scheme ("look"). Users pick one in Settings.
-enum Look: String, CaseIterable, Identifiable {
-    case mint, peach, lilac
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .mint: return "Mint"
-        case .peach: return "Peach"
-        case .lilac: return "Lilac"
-        }
-    }
-}
-
 /// User settings, persisted in `UserDefaults`.
 ///
 /// watchOS8: plain `ObservableObject` + `@Published`, not the `@Observable`
@@ -24,7 +10,7 @@ final class MuseSettings: ObservableObject {
         static let relayURL = "relayURL"
         static let name = "characterName"
         static let voice = "voiceIdentifier"
-        static let look = "look"
+        static let pet = "petId"
         static let secret = "relaySecret"
         static let relayVoice = "relayVoice"
     }
@@ -38,7 +24,8 @@ final class MuseSettings: ObservableObject {
     @Published var characterName: String { didSet { defaults.set(characterName, forKey: Key.name) } }
     /// Empty string means "system default voice for the current language".
     @Published var voiceIdentifier: String { didSet { defaults.set(voiceIdentifier, forKey: Key.voice) } }
-    @Published var look: Look { didSet { defaults.set(look.rawValue, forKey: Key.look) } }
+    /// The chosen pet's id, or nil before onboarding.
+    @Published var petID: String? { didSet { defaults.set(petID, forKey: Key.pet) } }
     /// Natural voice made by the relay: a relay voice id, "" for the relay's
     /// default, or `deviceVoice` for the watch's own voice.
     @Published var relayVoice: String { didSet { defaults.set(relayVoice, forKey: Key.relayVoice) } }
@@ -50,9 +37,17 @@ final class MuseSettings: ObservableObject {
         relayURL = defaults.string(forKey: Key.relayURL) ?? "http://192.168.1.20:8787"
         characterName = defaults.string(forKey: Key.name) ?? "Pip"
         voiceIdentifier = defaults.string(forKey: Key.voice) ?? ""
-        look = Look(rawValue: defaults.string(forKey: Key.look) ?? "") ?? .mint
+        petID = defaults.string(forKey: Key.pet)
         relaySecret = defaults.string(forKey: Key.secret) ?? ""
         relayVoice = defaults.string(forKey: Key.relayVoice) ?? ""
+    }
+
+    /// A client for the configured relay that answers as the chosen pet.
+    func relayClient() -> RelayClient {
+        var client = RelayClient(baseURL: relayURL, secret: relaySecret)
+        client.petID = petID
+        client.petName = displayName
+        return client
     }
 
     var displayName: String {

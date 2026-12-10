@@ -192,3 +192,19 @@ Owner feedback: the on-device voice (`AVSpeechSynthesizer`) is too robotic, and 
 - Settings lists the relay voices (`GET /voices`; default Heart, warm). It has a preview (`POST /speak`) and a "Watch voice" option.
 - Replies are capped at about 25 words in the system prompt. While a reply shows, the character shrinks and long replies use a smaller font; the crown still scrolls.
 - Mic fix found while testing: the speech detector's +12 dB margin missed real speech in a noisy room (floor -44 dB, speech peak -31 dB), so nothing was sent. It now uses +8 dB, and a timeout with anything clearly above the room noise is still sent; the relay answers silence with 422 without calling Claude. Recorder diagnostics (levels only) go to the unified log.
+
+## 21. Follow-up: pet picker and naming
+
+Owner decision: iwatch-muse ships 8 original furry pets. The concept art was made in Gemini, and the final art will come later as per-state frame sets. Each user picks one and names it.
+
+- **First-run onboarding:** swipe or turn the Digital Crown through the 8 pets, tap one, then name it. The pet's name is suggested, and the field opens dictation, scribble or the keyboard. The choice is saved in UserDefaults, and Settings → Pet and Name change it later.
+- **Pets** (placeholder colored blobs until the art arrives): Pip (mint), Mochi (peach), Luna (lilac), Skye (sky blue), Sunny (sunshine yellow), Coco (coral pink), Tide (deep teal) and Biscuit (cream). Pip stays the name of the original mint character.
+- **Manifest** (`relay/pets/pets.json`, format v1): id, default name, tagline, personality line, voice id, colors (top, bottom, cheek, ink, glow), packVersion, and per-state frame sets with frame count, fps and frame paths.
+- **Keeping the watch light:**
+  - The app bundles only the catalog (names, colors).
+  - The relay serves `GET /pets` and `GET /pets/<id>/pack` (frames inlined, capped at 1.5 MB).
+  - The watch caches only the chosen pet's pack and re-downloads it when `packVersion` changes.
+  - With no frames, or offline, it draws the SwiftUI blob in the pet's colors.
+  - The frame path was checked in the simulator with a temporary 4-frame test pack.
+- **Personality:** the watch sends `pet` and `name`, and the relay adds the catalog's personality and the cleaned name to Claude's system prompt. In the simulator, Coco named "Sparky" answered "I'm Sparky! I love telling riddles, playing little word games, and teasing you just a bit."
+- **Voice:** each pet has its own Kokoro voice unless the user picks one.

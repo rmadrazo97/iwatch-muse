@@ -1,8 +1,10 @@
 import SwiftUI
 
 // The character is an original design for iwatch-muse: a soft, wobbly jelly
-// blob with a round face, drawn only with SwiftUI shapes (no image assets).
-// Everything it draws is a pure function of (state, look, time), so the same
+// blob with a round face, drawn only with SwiftUI shapes. It is the placeholder
+// for every pet (in that pet's colours) until the pet's art pack has frames,
+// and the offline fallback after that.
+// Everything it draws is a pure function of (state, palette, time), so the same
 // view renders live animation and frozen frames for screenshots.
 
 struct Palette {
@@ -12,27 +14,18 @@ struct Palette {
     let ink: Color
     let glow: Color
 
-    static func of(_ look: Look) -> Palette {
-        switch look {
-        case .mint:
-            return Palette(top: Color(red: 0.62, green: 0.95, blue: 0.84),
-                           bottom: Color(red: 0.20, green: 0.74, blue: 0.66),
-                           cheek: Color(red: 1.00, green: 0.55, blue: 0.62),
-                           ink: Color(red: 0.08, green: 0.16, blue: 0.20),
-                           glow: Color(red: 0.55, green: 1.00, blue: 0.90))
-        case .peach:
-            return Palette(top: Color(red: 1.00, green: 0.84, blue: 0.68),
-                           bottom: Color(red: 0.98, green: 0.55, blue: 0.42),
-                           cheek: Color(red: 0.95, green: 0.35, blue: 0.45),
-                           ink: Color(red: 0.22, green: 0.10, blue: 0.08),
-                           glow: Color(red: 1.00, green: 0.80, blue: 0.55))
-        case .lilac:
-            return Palette(top: Color(red: 0.86, green: 0.80, blue: 1.00),
-                           bottom: Color(red: 0.55, green: 0.45, blue: 0.92),
-                           cheek: Color(red: 1.00, green: 0.55, blue: 0.75),
-                           ink: Color(red: 0.12, green: 0.08, blue: 0.24),
-                           glow: Color(red: 0.80, green: 0.70, blue: 1.00))
-        }
+    /// Colours from a pet manifest.
+    init(colors: PetColors) {
+        self.init(top: Color(hex: colors.top), bottom: Color(hex: colors.bottom), cheek: Color(hex: colors.cheek),
+                  ink: Color(hex: colors.ink), glow: Color(hex: colors.glow))
+    }
+
+    init(top: Color, bottom: Color, cheek: Color, ink: Color, glow: Color) {
+        self.top = top
+        self.bottom = bottom
+        self.cheek = cheek
+        self.ink = ink
+        self.glow = glow
     }
 
     /// Washed-out colours for the error look.
@@ -90,7 +83,7 @@ struct ArcShape: Shape {
 
 struct CharacterView: View {
     let state: CharacterState
-    let look: Look
+    let basePalette: Palette
     /// Seconds since some reference; drives all motion.
     let time: Double
     /// Seconds since the speech synthesizer started the current word.
@@ -116,7 +109,7 @@ struct CharacterView: View {
     }
 
     private var palette: Palette {
-        state == .error ? Palette.of(look).muted : Palette.of(look)
+        state == .error ? basePalette.muted : basePalette
     }
 
     // MARK: Motion
@@ -382,7 +375,9 @@ struct CharacterView: View {
 /// isn't visible (app inactive, or Settings pushed on top).
 struct LiveCharacterView: View {
     let state: CharacterState
-    let look: Look
+    let palette: Palette
+    /// The pet's frames by state, from its art pack; states without frames use the blob.
+    var animations: [CharacterState: FrameAnimation] = [:]
     @ObservedObject var mouth: MouthClock
     var charging: Bool = false
 
@@ -390,18 +385,28 @@ struct LiveCharacterView: View {
     @State private var isVisible = true
 
     private var frameInterval: Double {
-        state == .speaking || state == .listening ? 1.0 / 20.0 : 1.0 / 10.0
+        if let frames = animations[state], !frames.images.isEmpty { return 1.0 / frames.fps }
+        return state == .speaking || state == .listening ? 1.0 / 20.0 : 1.0 / 10.0
     }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: frameInterval,
                                 paused: !isVisible || scenePhase != .active)) { context in
             let now = context.date
-            CharacterView(state: state,
-                          look: look,
-                          time: now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600),
-                          sinceWord: now.timeIntervalSince(mouth.lastWordAt),
-                          charging: charging)
+            let time = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            if let frames = animations[state], !frames.images.isEmpty {
+                // Pet art: loop the state's frames at the manifest's frame rate.
+                let index = Int(time * frames.fps) % frames.images.count
+                Image(uiImage: frames.images[index])
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                CharacterView(state: state,
+                              basePalette: palette,
+                              time: time,
+                              sinceWord: now.timeIntervalSince(mouth.lastWordAt),
+                              charging: charging)
+            }
         }
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
@@ -411,7 +416,7 @@ struct LiveCharacterView: View {
 struct CharacterView_Previews: PreviewProvider {
     static var previews: some View {
         ForEach(CharacterState.allCases, id: \.self) { state in
-            CharacterView(state: state, look: .mint, time: 1.0, sinceWord: 0.1)
+            CharacterView(state: state, basePalette: Pet.fallback.palette, time: 1.0, sinceWord: 0.1)
                 .previewDisplayName(state.rawValue)
         }
     }

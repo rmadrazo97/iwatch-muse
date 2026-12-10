@@ -49,7 +49,14 @@ struct RelayClient {
         let text: String
         let history: [Turn]
         let voice: String
+        /// The user's pet and the name they gave it; the relay adds its personality.
+        let pet: String?
+        let name: String?
     }
+
+    /// The user's pet, sent with every question so the relay can answer in character.
+    var petID: String?
+    var petName: String?
 
     private struct AskResponse: Decodable {
         let transcript: String?
@@ -70,7 +77,7 @@ struct RelayClient {
     func ask(_ text: String, history: [Turn], voice: String) async throws -> Answer {
         var request = try makeRequest(path: "/ask")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: history, voice: voice))
+        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: history, voice: voice, pet: petID, name: petName))
 
         let (data, response) = try await session.data(for: request)
         let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
@@ -94,7 +101,7 @@ struct RelayClient {
         var request = try makeRequest(path: "/speak")
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: [], voice: voice))
+        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: [], voice: voice, pet: petID, name: petName))
         let (data, response) = try await session.data(for: request)
         let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
         try check(response, error: decoded?.error)
@@ -115,6 +122,12 @@ struct RelayClient {
         append("\r\n--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"voice\"\r\n\r\n")
         append(voice)
+        for (field, value) in [("pet", petID), ("name", petName)] {
+            guard let value = value else { continue }
+            append("\r\n--\(boundary)\r\n")
+            append("Content-Disposition: form-data; name=\"\(field)\"\r\n\r\n")
+            append(value)
+        }
         append("\r\n--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"audio\"; filename=\"question.m4a\"\r\n")
         append("Content-Type: audio/mp4\r\n\r\n")
@@ -138,6 +151,27 @@ struct RelayClient {
         guard var request = try? makeRequest(path: "/warmup") else { return }
         request.timeoutInterval = 5
         _ = try? await session.data(for: request)
+    }
+
+    /// `GET {relayURL}/pets`: the pet catalog (names, colours, voices; no art).
+    func pets() async throws -> [Pet] {
+        struct PetsResponse: Decodable { let pets: [Pet] }
+        var request = try makeRequest(path: "/pets")
+        request.httpMethod = "GET"
+        request.timeoutInterval = 10
+        let (data, response) = try await session.data(for: request)
+        try check(response, error: nil)
+        return try JSONDecoder().decode(PetsResponse.self, from: data).pets
+    }
+
+    /// `GET {relayURL}/pets/<id>/pack`: one pet's art pack, as raw JSON to cache.
+    func petPack(id: String) async throws -> Data {
+        var request = try makeRequest(path: "/pets/\(id)/pack")
+        request.httpMethod = "GET"
+        request.timeoutInterval = 20
+        let (data, response) = try await session.data(for: request)
+        try check(response, error: nil)
+        return data
     }
 
     private func makeRequest(path: String) throws -> URLRequest {

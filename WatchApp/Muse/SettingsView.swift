@@ -4,6 +4,8 @@ import AVFoundation
 struct SettingsView: View {
     @EnvironmentObject private var settings: MuseSettings
     @EnvironmentObject private var assistant: AssistantModel
+    @EnvironmentObject private var pets: PetStore
+    @State private var showsPetPicker = false
 
     private let voices = MuseSettings.availableVoices()
     /// Natural voices offered by the relay (loaded when Settings opens).
@@ -15,13 +17,15 @@ struct SettingsView: View {
         Form {
             Section(header: Text("Character")) {
                 TextField("Name", text: $settings.characterName)
-                Picker("Look", selection: $settings.look) {
-                    ForEach(Look.allCases) { look in
-                        Text(look.title).tag(look)
+                NavigationLink(destination: PetPickerView(onDone: { showsPetPicker = false }), isActive: $showsPetPicker) {
+                    HStack {
+                        Text("Pet")
+                        Spacer()
+                        Text(pets.pet(id: settings.petID)?.defaultName ?? "None").foregroundColor(.secondary)
                     }
                 }
                 Picker("Voice", selection: $settings.relayVoice) {
-                    Text("Relay default").tag("")
+                    Text("Pet's own voice").tag("")
                     ForEach(relayVoices) { voice in
                         Text(voice.name).tag(voice.id)
                     }
@@ -58,7 +62,7 @@ struct SettingsView: View {
     }
 
     private func loadRelayVoices() async {
-        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let client = settings.relayClient()
         do {
             let result = try await client.voices()
             relayVoices = result.voices

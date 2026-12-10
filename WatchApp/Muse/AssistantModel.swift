@@ -108,7 +108,7 @@ final class AssistantModel: ObservableObject {
                 try self.recorder.start { [weak self] outcome in self?.finishRecording(outcome) }
                 self.state = .listening
                 WKInterfaceDevice.current().play(.start)
-                let client = RelayClient(baseURL: self.settings.relayURL, secret: self.settings.relaySecret)
+                let client = self.settings.relayClient()
                 Task { await client.warmUp() }
             } catch {
                 museLog.error("recording failed to start: \(error.localizedDescription, privacy: .public)")
@@ -196,7 +196,7 @@ final class AssistantModel: ObservableObject {
         state = .thinking
         WKInterfaceDevice.current().play(.click)
 
-        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let client = settings.relayClient()
         let context = history
         Task {
             do {
@@ -217,7 +217,7 @@ final class AssistantModel: ObservableObject {
         state = .thinking
         WKInterfaceDevice.current().play(.click)
 
-        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let client = settings.relayClient()
         let context = history
         Task {
             defer {
@@ -272,7 +272,7 @@ final class AssistantModel: ObservableObject {
             speaker.speak(line, voiceIdentifier: settings.voiceIdentifier)
             return
         }
-        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let client = settings.relayClient()
         let voice = settings.relayVoice
         Task {
             if let audio = try? await client.speak(line, voice: voice) {

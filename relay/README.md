@@ -88,6 +88,32 @@ Measured on an Apple M2 Max for two-sentence replies of 4–9 s of speech:
 
 Encoding uses macOS's built-in `afconvert` (about 0.05 s), or ffmpeg elsewhere. The first clip after the relay has been idle can take 1–2 s; `POST /warmup` (sent when you start talking) wakes Kokoro as well as Parakeet.
 
+## Pets
+
+The watch's pets live in [`pets/pets.json`](pets/pets.json). It is bundled into the watch app as the offline catalog and served by `GET /pets`. Each entry:
+
+```jsonc
+{
+  "id": "coco",                    // lowercase letters, digits, -
+  "defaultName": "Coco",           // suggested when the user names it
+  "tagline": "Playful and cheeky", // shown in the picker
+  "personality": "playful and a bit cheeky; ...", // goes into Claude's system prompt (never sent to the watch)
+  "voice": "am_puck",              // relay voice used unless the user picks another
+  "colors": { "top": "#FFC2C7", "bottom": "#F26B7A", "cheek": "#E63E6D", "ink": "#3A0F18", "glow": "#FFB3BD" },
+  "packVersion": 1,                // bump when the art changes; the watch re-downloads
+  "states": {                      // idle, listening, thinking, speaking, error
+    "idle": { "frameCount": 4, "fps": 6, "frames": ["idle/00.png", "idle/01.png", "idle/02.png", "idle/03.png"] }
+  }
+}
+```
+
+- **Art:** frames live in `pets/<id>/<state>/NN.png`; paths can't leave the pet's folder.
+- **Placeholders:** the 8 placeholder pets have `frameCount: 0` everywhere, so the watch draws its SwiftUI blob in the pet's `colors`.
+- **Packs:** `GET /pets/<id>/pack` returns `{ formatVersion, pet, frames: { "idle/00.png": "<base64>" } }`, capped at 1.5 MB. Keep frames small (e.g. 120×120 PNG, a few per state) for the Series 3.
+- **Caching:** the watch caches only the chosen pet's pack and re-downloads it when `packVersion` changes.
+- **Validation:** the relay checks the file at start and refuses to run with a clear message if it's malformed (`PETS_DIR` points elsewhere).
+- **Personas:** `/ask` and `/ask-audio` take optional `pet` (id) and `name` fields. The relay adds the pet's personality and the user's name for it to the system prompt. The name is cleaned to letters, digits and spaces (20 characters).
+
 ## API
 
 `POST /ask`
@@ -100,7 +126,7 @@ Encoding uses macOS's built-in `afconvert` (about 0.05 s), or ffmpeg elsewhere. 
 
 → `200 { "reply": "How about Biscuit? It's cozy and a little bit silly.", "audio": "<base64 AAC>", "audioType": "audio/mp4" }`
 
-`voice` (optional) picks a relay voice. Send `"device"` to get no `audio` and have the watch speak on-device. `audio` is left out when there's no TTS engine, the reply isn't English, or TTS failed; the reply text still comes back.
+`pet` and `name` (optional) make the reply come from the user's pet (see [Pets](#pets)). `voice` (optional) picks a relay voice; empty means the pet's own voice. Send `"device"` to get no `audio` and have the watch speak on-device. `audio` is left out when there's no TTS engine, the reply isn't English, or TTS failed; the reply text still comes back.
 
 Errors come back as `{ "error": "..." }` with 400 (bad body), 401 (wrong secret), 413 (too long), 429 (too many requests), 502/503 (upstream trouble) or 500. The error text is plain and short, and the watch shows it as is.
 
@@ -117,6 +143,8 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 `POST /warmup` → `204`: optional hint, sent when the watch starts recording, so the speech engines are awake when the clip arrives.
 
 `GET /voices` → `{ "engine": "kokoro", "defaultVoice": "af_heart", "voices": [ { "id": "af_heart", "name": "Heart (warm)" }, … ] }`
+
+`GET /pets` → `{ "formatVersion": 1, "pets": [ { "id", "defaultName", "tagline", "voice", "colors", "packVersion", "hasArt" } ] }`, and `GET /pets/<id>/pack` → that pet's art pack. Both need the shared secret but don't count against the rate limits.
 
 `POST /speak` with `{ "text": "...", "voice": "..." }` → `{ "audio": "…", "audioType": "audio/mp4" }`: a voice preview for Settings (text capped at 200 characters; counts against the rate limits).
 
@@ -140,6 +168,7 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 | `SPEECH_PYTHON` | `.venv-speech/bin/python` | Python for the local speech worker; models are cached in `models/hf` (`HF_HOME`) |
 | `PARAKEET_MODEL` / `KOKORO_MODEL` | `mlx-community/parakeet-tdt-0.6b-v3` / `prince-canuma/Kokoro-82M` | |
 | `KOKORO_VOICE` / `KOKORO_SPEED` | `af_heart` / `1.0` | |
+| `PETS_DIR` | `pets` | pet catalog (`pets.json`) and art |
 | `WHISPER_MODEL` / `WHISPER_LANG` / `WHISPER_BIN` | `models/ggml-base.en.bin` / `en` / `whisper-cli` | |
 
 The system prompt (in `src/relay.ts`) asks for one or two short spoken sentences with no markdown. The relay also strips stray markdown characters before replying. It returns a canned line if Claude refuses or returns no text. A reply cut off by the token cap is trimmed to its last complete sentence.

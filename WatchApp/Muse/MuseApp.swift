@@ -6,6 +6,7 @@ import SwiftUI
 struct MuseApp: App {
     @StateObject private var settings: MuseSettings
     @StateObject private var assistant: AssistantModel
+    @StateObject private var pets = PetStore()
 
     init() {
         let settings = MuseSettings()
@@ -17,10 +18,24 @@ struct MuseApp: App {
         WindowGroup {
             // watchOS8: NavigationView, not NavigationStack (watchOS 9+).
             NavigationView {
-                ContentView()
+                RootView()
             }
             .environmentObject(settings)
             .environmentObject(assistant)
+            .environmentObject(pets)
+        }
+    }
+}
+
+/// First run: pick and name a pet. After that: the assistant.
+struct RootView: View {
+    @EnvironmentObject private var settings: MuseSettings
+
+    var body: some View {
+        if settings.petID == nil {
+            PetPickerView()
+        } else {
+            ContentView()
         }
     }
 }

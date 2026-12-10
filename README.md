@@ -30,9 +30,34 @@ relay/      tiny Node/TypeScript server: POST /ask -> Claude -> { reply }
 docs/       screenshots
 ```
 
+### Pets
+
+On first launch you pick one of **8 original pets** (swipe, or turn the Digital Crown) and give it a name. The field opens dictation, scribble or the keyboard, and the pet's own name is suggested. You can rename it or change pets in Settings.
+
+| Pet | Colour | Personality | Voice |
+|---|---|---|---|
+| Pip | mint | cheerful and curious | Heart |
+| Mochi | peach | sweet and cozy | Nicole |
+| Luna | lilac | dreamy stargazer | Sky |
+| Skye | sky blue | breezy adventurer | Emma |
+| Sunny | sunshine yellow | upbeat cheerleader | Bella |
+| Coco | coral pink | playful and cheeky | Puck |
+| Tide | deep teal | calm and wise | Michael |
+| Biscuit | cream | sleepy snuggler | George |
+
+| pick a pet | name it | it talks like itself |
+|---|---|---|
+| ![picker](docs/screenshots/pet-picker.png) | ![naming](docs/screenshots/pet-naming.png) | ![reply](docs/screenshots/pet-reply.png) |
+
+- **Personality:** each pet has one, and the relay puts it into Claude's system prompt together with the name you chose, so each pet talks like itself.
+- **Voice:** each pet has its own relay voice, unless you pick another in Settings.
+- **Art:** the final art for the furry pets (per-state frame sets) comes later. Until then every pet is the placeholder blob below in its own colours.
+- **Manifest:** the pets are described in [`relay/pets/pets.json`](relay/pets/pets.json) (format in the [relay README](relay/README.md#pets)).
+- **Keeping the watch light:** the watch stores only the chosen pet's art pack, downloaded from the relay and cached. With no pack, or offline, it draws the SwiftUI blob.
+
 ### The character
 
-An original design: a soft jelly blob with a round face, drawn only with SwiftUI shapes (no image assets). Its default name is **Pip**. In Settings you can rename it, pick a voice and choose a look (Mint, Peach or Lilac).
+An original design: a soft jelly blob with a round face, drawn only with SwiftUI shapes (no image assets). It's the placeholder for every pet, in that pet's colours (Pip is the mint one).
 
 | State | What it does |
 |---|---|
@@ -120,6 +145,7 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 | `-autoAsk "hello"` | Debug builds only: send one question at launch |
 | `-autoListen YES` | Debug builds only: act as if the character was tapped at launch (starts recording) |
 | `-autoDictate YES` | Debug builds only: act as if the character was long-pressed at launch (system input sheet) |
+| `-demoPetPage 4`, `-demoChoosePet coco`, `-demoPetName "Sparky"` | Debug builds only: drive the first-run pet picker without taps |
 | `-forceTextFieldFallback YES` | Debug builds only: behave as if the dictation sheet can't be presented, to test the text-field fallback |
 
 ## Running the relay

@@ -5,6 +5,7 @@ import WatchKit
 struct ContentView: View {
     @EnvironmentObject private var settings: MuseSettings
     @EnvironmentObject private var assistant: AssistantModel
+    @EnvironmentObject private var pets: PetStore
     @State private var typed = ""
     @Environment(\.scenePhase) private var scenePhase
 
@@ -16,7 +17,8 @@ struct ContentView: View {
         ScrollView {
             VStack(spacing: 6) {
                 LiveCharacterView(state: assistant.state,
-                                  look: settings.look,
+                                  palette: (pets.pet(id: settings.petID) ?? Pet.fallback).palette,
+                                  animations: pets.animations,
                                   mouth: assistant.mouth,
                                   charging: assistant.isCharging)
                     .frame(height: characterHeight)
@@ -59,6 +61,8 @@ struct ContentView: View {
         }
         .navigationTitle(settings.displayName)
         .onAppear { assistant.startBatteryMonitoring() }
+        // Refresh the pet catalog and, if needed, the chosen pet's art pack.
+        .task { await pets.refresh(client: settings.relayClient(), chosen: settings.petID) }
         .onReceive(batteryTimer) { _ in assistant.refreshBattery() }
         .onChange(of: scenePhase) { phase in
             if phase != .active { assistant.sceneBecameInactive() }
