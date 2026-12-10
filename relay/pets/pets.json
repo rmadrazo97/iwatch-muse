@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "_comment": "iwatch-muse pet manifest (format in relay/README.md). Sunny is rendered from its 3D model (Tripo AI) by scripts/render_pet_frames.py: short state loops and a 36-view turntable. The other pets are cut from the Gemini concept turnarounds in docs/concepts by scripts/make_pet_art.py: every state shows the front still (the watch adds a light bob) and a 6-view turntable. The turntable is scrubbed with the Digital Crown. States with no frames fall back to the SwiftUI blob in these colours.",
+  "_comment": "iwatch-muse pet manifest (format in relay/README.md). Every pet is rendered from its 3D model (Tripo AI) by scripts/render_pet_frames.py: short state loops, a 36-view turntable scrubbed with the Digital Crown, a front still and a picker thumb. A new pet without a model can use stills cut from its concept art by scripts/make_pet_art.py. States with no frames fall back to the SwiftUI blob in these colours.",
   "pets": [
     {
       "id": "pip",
@@ -15,54 +15,123 @@
         "ink": "#142933",
         "glow": "#8CFFE6"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     },
@@ -79,54 +148,123 @@
         "ink": "#381A14",
         "glow": "#FFCC8C"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     },
@@ -143,54 +281,123 @@
         "ink": "#1F143D",
         "glow": "#CCB3FF"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     },
@@ -207,54 +414,123 @@
         "ink": "#0F2440",
         "glow": "#A6DBFF"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     },
@@ -404,54 +680,123 @@
         "ink": "#3A0F18",
         "glow": "#FFB3BD"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     },
@@ -468,54 +813,123 @@
         "ink": "#06201F",
         "glow": "#7FE0D8"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     },
@@ -532,54 +946,123 @@
         "ink": "#3B2E22",
         "glow": "#FFF3D6"
       },
-      "packVersion": 2,
+      "packVersion": 3,
       "states": {
         "idle": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "idle/01.jpg",
+            "idle/02.jpg",
+            "idle/03.jpg",
+            "idle/04.jpg",
+            "idle/05.jpg",
+            "front.jpg",
+            "idle/07.jpg",
+            "idle/08.jpg",
+            "idle/09.jpg",
+            "idle/10.jpg",
+            "idle/11.jpg"
           ]
         },
         "listening": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 8,
           "frames": [
-            "front.jpg"
+            "listening/00.jpg",
+            "listening/01.jpg",
+            "listening/02.jpg",
+            "listening/03.jpg",
+            "listening/04.jpg",
+            "listening/05.jpg",
+            "listening/06.jpg",
+            "listening/07.jpg"
           ]
         },
         "thinking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 12,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "thinking/01.jpg",
+            "thinking/02.jpg",
+            "thinking/03.jpg",
+            "thinking/04.jpg",
+            "thinking/05.jpg",
+            "thinking/06.jpg",
+            "thinking/07.jpg",
+            "thinking/08.jpg",
+            "thinking/09.jpg",
+            "thinking/10.jpg",
+            "thinking/11.jpg"
           ]
         },
         "speaking": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 4,
+          "fps": 12,
           "frames": [
-            "front.jpg"
+            "front.jpg",
+            "speaking/01.jpg",
+            "speaking/02.jpg",
+            "speaking/03.jpg"
           ]
         },
         "error": {
-          "frameCount": 1,
-          "fps": 1,
+          "frameCount": 8,
+          "fps": 6,
           "frames": [
-            "front.jpg"
+            "error/00.jpg",
+            "error/01.jpg",
+            "error/02.jpg",
+            "error/03.jpg",
+            "error/04.jpg",
+            "error/05.jpg",
+            "error/06.jpg",
+            "error/07.jpg"
           ]
         }
       },
       "thumb": "thumb.jpg",
       "turntable": {
-        "frameCount": 6,
+        "frameCount": 36,
         "frames": [
           "front.jpg",
-          "turn-1.jpg",
-          "turn-2.jpg",
-          "turn-3.jpg",
-          "turn-4.jpg",
-          "turn-5.jpg"
+          "turn/01.jpg",
+          "turn/02.jpg",
+          "turn/03.jpg",
+          "turn/04.jpg",
+          "turn/05.jpg",
+          "turn/06.jpg",
+          "turn/07.jpg",
+          "turn/08.jpg",
+          "turn/09.jpg",
+          "turn/10.jpg",
+          "turn/11.jpg",
+          "turn/12.jpg",
+          "turn/13.jpg",
+          "turn/14.jpg",
+          "turn/15.jpg",
+          "turn/16.jpg",
+          "turn/17.jpg",
+          "turn/18.jpg",
+          "turn/19.jpg",
+          "turn/20.jpg",
+          "turn/21.jpg",
+          "turn/22.jpg",
+          "turn/23.jpg",
+          "turn/24.jpg",
+          "turn/25.jpg",
+          "turn/26.jpg",
+          "turn/27.jpg",
+          "turn/28.jpg",
+          "turn/29.jpg",
+          "turn/30.jpg",
+          "turn/31.jpg",
+          "turn/32.jpg",
+          "turn/33.jpg",
+          "turn/34.jpg",
+          "turn/35.jpg"
         ]
       }
     }

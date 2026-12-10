@@ -33,18 +33,18 @@ async function withServer(opts: Partial<HandlerOptions>, fn: (base: string) => P
   }
 }
 
-test("the shipped catalog has the 8 pets: Sunny rendered in 3D, the others cut from concept art", async () => {
+test("the shipped catalog has the 8 pets, rendered in 3D (or cut from concept art as a fallback)", async () => {
   const catalog = await loadPets(petsDir);
   assert.equal(catalog.pets.length, 8);
   assert.deepEqual(
     catalog.pets.map((p) => p.defaultName),
     ["Pip", "Mochi", "Luna", "Skye", "Sunny", "Coco", "Tide", "Biscuit"],
   );
-  const rendered = new Set(["sunny"]); // made by scripts/render_pet_frames.py
   for (const pet of catalog.pets) {
     assert.equal(pet.thumb, "thumb.jpg");
     assert.ok(pet.personality.length > 10);
-    if (rendered.has(pet.id)) {
+    if (pet.turntable?.frameCount !== 6) {
+      // Rendered from a 3D model by scripts/render_pet_frames.py.
       // 36 turntable views from the front, and short loops at a low frame rate.
       assert.equal(pet.turntable?.frameCount, 36);
       assert.equal(pet.turntable?.frames[0], "front.jpg");
@@ -59,14 +59,16 @@ test("the shipped catalog has the 8 pets: Sunny rendered in 3D, the others cut f
   }
 });
 
-test("Sunny's rendered pack fits the relay cap, with each file once", async () => {
+test("every pack fits the relay cap, with each file once", async () => {
   const catalog = await loadPets(petsDir);
-  const sunny = findPet(catalog, "sunny")!;
-  const pack = await buildPack(catalog, sunny);
-  const paths = new Set([...PET_STATES.flatMap((s) => sunny.states[s].frames), ...sunny.turntable!.frames]);
-  assert.deepEqual(Object.keys(pack.frames).sort(), [...paths].sort());
-  const bytes = Object.values(pack.frames).reduce((n, b64) => n + Buffer.from(b64, "base64").length, 0);
-  assert.ok(bytes < MAX_PACK_BYTES, `sunny's pack is ${bytes} bytes`);
+  assert.ok(findPet(catalog, "sunny")?.turntable?.frameCount === 36, "sunny is rendered in 3D");
+  for (const pet of catalog.pets) {
+    const pack = await buildPack(catalog, pet);
+    const paths = new Set([...PET_STATES.flatMap((s) => pet.states[s].frames), ...(pet.turntable?.frames ?? [])]);
+    assert.deepEqual(Object.keys(pack.frames).sort(), [...paths].sort());
+    const bytes = Object.values(pack.frames).reduce((n, b64) => n + Buffer.from(b64, "base64").length, 0);
+    assert.ok(bytes < MAX_PACK_BYTES, `${pet.id}'s pack is ${bytes} bytes`);
+  }
 });
 
 test("GET /pets lists pets without their prompt text; GET /pets/<id>/pack serves one", async () => {
@@ -85,9 +87,12 @@ test("GET /pets lists pets without their prompt text; GET /pets/<id>/pack serves
     const pack = JSON.parse(packText) as { pet: Record<string, unknown>; frames: Record<string, string> };
     assert.equal(pack.pet.defaultName, "Luna");
     assert.equal(pack.pet.personality, undefined);
-    // The front still is shared by every state and the turntable, and sent once.
-    assert.deepEqual(Object.keys(pack.frames).sort(), ["front.jpg", "turn-1.jpg", "turn-2.jpg", "turn-3.jpg", "turn-4.jpg", "turn-5.jpg"]);
-    assert.ok(packText.length < 200_000, `luna's pack is ${packText.length} bytes`);
+    // The front still is the turntable's first view and the loops' rest pose, and is sent once.
+    const keys = Object.keys(pack.frames);
+    assert.equal(keys.filter((k) => k === "front.jpg").length, 1);
+    assert.ok(keys.includes("turn/35.jpg") && keys.includes("speaking/01.jpg"));
+    // Base64 in JSON: under the 1.5 MB cap of raw bytes, plus a third.
+    assert.ok(packText.length < 2_100_000, `luna's pack is ${packText.length} bytes`);
     const thumb = await fetch(`${base}/pets/luna/thumb`, { headers });
     assert.equal(thumb.headers.get("content-type"), "image/jpeg");
     const jpeg = Buffer.from(await thumb.arrayBuffer());

@@ -3,6 +3,7 @@
 #
 #   blender -b -P scripts/render_pet_frames.py -- sunny
 #   blender -b -P scripts/render_pet_frames.py -- sunny --glb ~/models/sunny-tripo.glb --samples 32
+#   blender -b -P scripts/render_pet_frames.py -- mochi --preview    # check a new model's pose first
 #
 # Install Blender with `brew install --cask blender` (made with Blender 5.3).
 # The GLB is too big for the repo: by default it's read from
@@ -31,6 +32,7 @@ import time
 
 import addon_utils
 import bpy
+import numpy as np
 from mathutils import Euler, Vector
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -87,8 +89,12 @@ def parse_args():
     ap.add_argument("--glb", help="model to render (default: <glb dir>/<pet>-tripo.glb)")
     ap.add_argument("--out", default=os.path.join(REPO, "relay", "pets"), help="folder holding pets.json")
     ap.add_argument("--samples", type=int, default=64, help="Cycles samples per pixel (denoised)")
-    ap.add_argument("--no-manifest", action="store_true", help="render only, don't touch pets.json")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="render into relay/pets/<pet>.rendering/ only; leave the pet's art and pets.json alone")
+    ap.add_argument("--preview", action="store_true",
+                    help="dry run of the front still and thumb only, to check a new model's pose and framing")
     args = ap.parse_args(argv)
+    args.dry_run = args.dry_run or args.preview
     if not args.glb:
         glb_dir = os.environ.get("PET_GLB_DIR", os.path.expanduser("~/Desktop/dev/iwatch-muse-concepts"))
         args.glb = os.path.join(glb_dir, f"{args.pet}-tripo.glb")
@@ -114,6 +120,9 @@ def setup_scene(glb, samples):
         o.parent = pivot
         o.matrix_world = world
     height = hi.z - lo.z
+    # The camera and lights scale with the pet's largest side, so a wide pet
+    # (a tail, big ears) is framed as snugly as a round one.
+    span = max(height, hi.x - lo.x, hi.y - lo.y)
     target = Vector((pivot.location.x, pivot.location.y, lo.z + 0.5 * height))
 
     sc = bpy.context.scene
@@ -131,19 +140,19 @@ def setup_scene(glb, samples):
     sc.camera = cam_ob
     # Framed like the concept stills: the pet fills about 80% of the frame,
     # leaving room for the stretch and tilt of the loops.
-    cam_ob.location = target + Vector((0, -2.9, 0.14)) * height
+    cam_ob.location = target + Vector((0, -2.9, 0.14)) * span
     cam_ob.rotation_euler = (target - cam_ob.location).to_track_quat("-Z", "Y").to_euler()
 
     # Soft studio light: a big warm key from the upper left, a broad fill, a
     # light from above and a rim behind that picks out the fur edges.
     def area(name, offset, energy, size, color):
         light = bpy.data.lights.new(name, "AREA")
-        light.energy = energy * height * height
-        light.size = size * height
+        light.energy = energy * span * span
+        light.size = size * span
         light.color = color
         ob = bpy.data.objects.new(name, light)
         sc.collection.objects.link(ob)
-        ob.location = target + Vector(offset) * height
+        ob.location = target + Vector(offset) * span
         ob.rotation_euler = (target - ob.location).to_track_quat("-Z", "Y").to_euler()
 
     area("key", (-2.2, -2.6, 2.1), 250, 4, (1.0, 0.93, 0.84))
@@ -169,10 +178,12 @@ def setup_scene(glb, samples):
     sc.render.film_transparent = False
     sc.render.use_persistent_data = True
     sc.render.resolution_percentage = 100
-    sc.render.image_settings.file_format = "JPEG"
-    sc.render.image_settings.quality = QUALITY
+    sc.render.dither_intensity = 0  # dither noise would lift the black background
+    sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGB"
-    print(f"render: {glb}, {sum(len(o.data.polygons) for o in meshes)} faces, device {sc.cycles.device}")
+    sc.render.image_settings.color_depth = "8"
+    print(f"render: {glb}, {sum(len(o.data.polygons) for o in meshes)} faces, "
+          f"{hi.x - lo.x:.2f} x {hi.y - lo.y:.2f} x {height:.2f}, device {sc.cycles.device}")
     return pivot, height
 
 
@@ -186,10 +197,26 @@ def pose(pivot, height, p, yaw_extra=0.0):
 
 
 def render(path, size):
+    """Renders one frame to `path` as a JPEG with a pure black background."""
     sc = bpy.context.scene
     sc.render.resolution_x = sc.render.resolution_y = size
-    sc.render.filepath = path
+    png = path[:-4] + ".png"
+    sc.render.filepath = png
     bpy.ops.render.render(write_still=True)
+    # Crush near-black to pure black (as make_pet_art.py does), so the denoiser's
+    # faint noise never lights OLED pixels around the pet, then encode the JPEG.
+    img = bpy.data.images.load(png)
+    img.colorspace_settings.name = "Non-Color"  # raw bytes in and out, no colour conversion
+    px = np.empty(len(img.pixels), np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    level = px[:, :3].max(1, keepdims=True) * 255
+    px[:, :3] *= np.clip((level - 10) / 14, 0, 1)  # under ~10 -> 0, ramp to ~24
+    img.pixels.foreach_set(px.ravel())
+    img.file_format = "JPEG"
+    img.save(filepath=path, quality=QUALITY)
+    bpy.data.images.remove(img)
+    os.remove(png)
 
 
 def main():
@@ -245,14 +272,17 @@ def main():
             states[name] = {"frameCount": count, "fps": fps, "frames": frames}
 
     timed("stills", stills)
-    timed("turntable", turntable)
-    timed("loops", loops)
+    if not args.preview:
+        timed("turntable", turntable)
+        timed("loops", loops)
 
-    shutil.rmtree(pet_dir, ignore_errors=True)
-    os.rename(stage, pet_dir)
-    files = [os.path.join(dp, f) for dp, _, fs in os.walk(pet_dir) for f in fs]
+    if not args.dry_run:
+        shutil.rmtree(pet_dir, ignore_errors=True)
+        os.rename(stage, pet_dir)
+    out_dir = stage if args.dry_run else pet_dir
+    files = [os.path.join(dp, f) for dp, _, fs in os.walk(out_dir) for f in fs]
     total = sum(os.path.getsize(f) for f in files)
-    if not args.no_manifest:
+    if not args.dry_run:
         entry["states"] = states
         entry["thumb"] = "thumb.jpg"
         entry["turntable"] = {
@@ -267,7 +297,9 @@ def main():
           f"largest loop {decoded / 1024 / 1024:.1f} MB decoded")
     print("render: times " + ", ".join(f"{k} {v:.0f} s" for k, v in timings.items())
           + f", total {time.time() - started:.0f} s")
-    if not args.no_manifest:
+    if args.dry_run:
+        print(f"render: dry run, frames are in {stage}")
+    else:
         print(f"render: {args.pet} packVersion is now {entry['packVersion']}")
 
 

@@ -20,7 +20,7 @@ Each turnaround is 3061×1312 with four views on black, left to right: front, th
 
 ## 3D pets
 
-Sunny's 3D model was generated with **[Tripo AI](https://www.tripo3d.ai/)** (model H3.5) from the Sunny concept art: a GLB export of about 157 MB, 4.9 million triangles with real geometric fur and a 4K PBR texture. It is too big for git, so it is **not in this repo**: it lives outside it, in `~/Desktop/dev/iwatch-muse-concepts/sunny-tripo.glb` on the owner's Mac. More pets will follow as `<pet>-tripo.glb` in the same folder.
+The pets' 3D models were generated with **[Tripo AI](https://www.tripo3d.ai/)** (model H3.5) from their concept art: one GLB export per pet, about 150 MB each, around 4.8 million triangles with real geometric fur and a 4K PBR texture. They are too big for git, so they are **not in this repo**: they live outside it, as `~/Desktop/dev/iwatch-muse-concepts/<pet>-tripo.glb` on the owner's Mac. All eight pets have models. Mochi's was regenerated from clean concept crops after a first attempt came out broken.
 
 [`scripts/render_pet_frames.py`](../../scripts/render_pet_frames.py) renders a model with Blender (Cycles on the GPU, full mesh, no decimation needed) into `relay/pets/<pet>/` and updates that pet's entry in `relay/pets/pets.json`, bumping its `packVersion`:
 
@@ -28,6 +28,7 @@ Sunny's 3D model was generated with **[Tripo AI](https://www.tripo3d.ai/)** (mod
 brew install --cask blender
 blender -b -P scripts/render_pet_frames.py -- sunny          # reads ~/Desktop/dev/iwatch-muse-concepts/sunny-tripo.glb
 blender -b -P scripts/render_pet_frames.py -- coco --glb /path/to/coco-tripo.glb
+blender -b -P scripts/render_pet_frames.py -- mochi --preview   # front still only, into relay/pets/mochi.rendering/, to check a new model
 ```
 
-Every frame uses one camera on pure black under soft studio light. The model isn't rigged, so the state loops move the whole model: breathing (idle), perking up (listening), a sway and look-around (thinking), a squash and stretch per syllable (speaking) and a droop (error). On an M2 Max a full run takes about 10 minutes (77 frames at about 7 s each with 64 samples; the first run on a machine adds a minute or two to compile the GPU kernels).
+Every frame uses one camera on pure black under soft studio light. The model isn't rigged, so the state loops move the whole model: breathing (idle), perking up (listening), a sway and look-around (thinking), a squash and stretch per syllable (speaking) and a droop (error). On an M2 Max a full run takes about 3½–5½ minutes per pet (77 frames at 64 samples, about 3–4 s each once the scene is loaded); the very first run on a machine adds a couple of minutes to compile the GPU kernels.
