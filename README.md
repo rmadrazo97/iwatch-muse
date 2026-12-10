@@ -1,10 +1,10 @@
 # iwatch-muse
 
-**A little AI pet for the Apple Watch in your drawer.**
+**Pip: a little AI pet for the Apple Watch in your drawer.**
 
-iwatch-muse turns an old, unused Apple Watch into a tiny talking companion. You pick a pet, give it a name, tap it and talk. It listens, thinks and answers out loud in its own voice. It starts with the **Apple Watch Series 3 on watchOS 8**, a watch that no current AI app supports.
+Pip (this repo is iwatch-muse) turns an old, unused Apple Watch into a tiny talking companion. You pick a pet, give it a name, tap it and talk. It listens, thinks and answers out loud in its own voice. It starts with the **Apple Watch Series 3 on watchOS 8**, a watch that no current AI app supports.
 
-It's an original take on the "AI pet charm" idea (in the spirit of the Muse Charm). **iwatch-muse is an independent hobby project. It is not affiliated with, endorsed by or connected to Meta, Muse or any of their products in any way**, and it doesn't use any of their SDKs, services or accounts. The pets are original characters. "Muse" is a working name that will change (see [Roadmap](#roadmap)).
+It's an original take on the "AI pet charm" idea (in the spirit of the Muse Charm). **Pip and iwatch-muse are an independent hobby project. They are not affiliated with, endorsed by or connected to Meta, Muse or any of their products in any way**, and they don't use any of their SDKs, services or accounts. The pets are original characters. The watch app is called **Pip**; the repository keeps its original name, and so does the bundle identifier (`io.github.rmadrazo97.iwatchmuse.watchkitapp`), so an installed copy keeps its data.
 
 > **Status: proof of concept.** The app runs in the watchOS simulator. A real Series 3 build compiles with Xcode 26.6 (`armv7k`, `arm64_32`), but signing and installing on a watch haven't been done yet.
 
@@ -76,7 +76,7 @@ The offline blob and its states:
 The watch is a thin client. It records an AAC clip (16 kHz mono, about 3 KB per second) and posts it to the relay, together with the recent conversation. The relay transcribes the clip on your Mac, asks Claude for a one- or two-sentence reply in your pet's personality, turns the reply into speech with Kokoro, and sends back `{ transcript, reply, audio }`. All the intelligence lives in the relay, so the watch app rarely needs updating.
 
 ```
-WatchApp/   watch-only SwiftUI app (XcodeGen project.yml + generated Muse.xcodeproj)
+WatchApp/   watch-only SwiftUI app (XcodeGen project.yml + generated Pip.xcodeproj)
 relay/      the relay: Node/TypeScript server + Python speech worker (Parakeet, Kokoro)
 relay/pets/ the pet catalog (pets.json) and art packs the watch downloads
 docs/       screenshots, AI-generated concept art, the POC product doc
@@ -111,11 +111,11 @@ For real replies and voice, set up the speech worker and your key (see [Running 
 
 ```sh
 cd WatchApp
-xcodebuild -project Muse.xcodeproj -scheme Muse -sdk watchsimulator \
+xcodebuild -project Pip.xcodeproj -scheme Pip -sdk watchsimulator \
   -derivedDataPath build WATCHOS_DEPLOYMENT_TARGET=9.0 build
 ```
 
-Or open `WatchApp/Muse.xcodeproj` in Xcode, set *Minimum Deployments* to 9.0 locally (don't commit that), pick a watch simulator and press Run.
+Or open `WatchApp/Pip.xcodeproj` in Xcode, set *Minimum Deployments* to 9.0 locally (don't commit that), pick a watch simulator and press Run.
 
 **3. Point the app at the relay.** In the app, scroll down to **Settings** and set the relay URL to `http://127.0.0.1:8787` (the simulator shares your Mac's network). Or pass `-relayURL http://127.0.0.1:8787` as a launch argument.
 
@@ -147,18 +147,18 @@ The Series 3 runs watchOS 8 on a 32-bit `armv7k` chip. Only **Xcode 26.x** can s
 ```sh
 cd WatchApp
 DEVELOPER_DIR=/Applications/Xcode-26.6.app/Contents/Developer \
-  xcodebuild -project Muse.xcodeproj -scheme Muse -sdk watchos -configuration Release \
+  xcodebuild -project Pip.xcodeproj -scheme Pip -sdk watchos -configuration Release \
   -derivedDataPath build-xc26 CODE_SIGNING_ALLOWED=NO build
-lipo -archs build-xc26/Build/Products/Release-watchos/Muse.app/Muse   # armv7k arm64_32 arm64
+lipo -archs build-xc26/Build/Products/Release-watchos/Pip.app/Pip   # armv7k arm64_32 arm64
 ```
 
 **Current status:** this unsigned device build has been verified with Xcode 26.6 and contains the `armv7k` slice. **Signing and installing on a real watch haven't been done yet.** The expected steps are:
 
-1. Open `WatchApp/Muse.xcodeproj` in Xcode 26.x.
-2. In the **Muse** target → *Signing & Capabilities*, choose your own team. Change the bundle identifier if Xcode says it's taken. Don't commit your team ID.
+1. Open `WatchApp/Pip.xcodeproj` in Xcode 26.x.
+2. In the **Pip** target → *Signing & Capabilities*, choose your own team. Change the bundle identifier if Xcode says it's taken. Don't commit your team ID.
 3. Connect the iPhone the watch is paired with, unlock both, and turn on Developer Mode on the watch if asked.
 4. Choose the watch as the run destination and press Run. The first install over the phone can take several minutes.
-5. On the watch, open **Muse** → **Settings** and enter the relay URL and shared secret (see below).
+5. On the watch, open **Pip** → **Settings** and enter the relay URL and shared secret (see below).
 
 A real watch reaches the relay over Wi-Fi, so the relay has to listen on your network (`HOST=0.0.0.0`) with a shared secret, and the watch uses your Mac's LAN address, such as `http://192.168.1.20:8787`. Debug builds allow plain HTTP to local hostnames (`NSAllowsLocalNetworking`); Release builds need `https://` for hostnames. Keep your wrist up while the pet is thinking: watchOS suspends the app when you lower it.
 
@@ -186,7 +186,7 @@ cd relay
 node --env-file=.env src/server.ts
 ```
 
-By default the relay listens on **`127.0.0.1:8787`**, which is enough for the simulator. For a real watch, set `HOST=0.0.0.0` and a `MUSE_SECRET` in `.env` (`openssl rand -hex 16`) and enter the same secret in the watch's Settings. The relay refuses to listen on the network without a secret. It logs the URL to use on the watch at startup.
+By default the relay listens on **`127.0.0.1:8787`**, which is enough for the simulator. For a real watch, set `HOST=0.0.0.0` and a `PIP_SECRET` in `.env` (`openssl rand -hex 16`) and enter the same secret in the watch's Settings. The relay refuses to listen on the network without a secret. It logs the URL to use on the watch at startup.
 
 ### Keep it running with a LaunchAgent (optional, macOS)
 
@@ -236,7 +236,7 @@ The relay reads its settings from the environment, usually `relay/.env` (copied 
 | Key | Default | What it does |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | (none) | Your Anthropic API key. Required unless `MOCK=1`. |
-| `MUSE_SECRET` | (none) | Shared secret the watch sends as `X-Muse-Secret`. Required when `HOST` isn't loopback. |
+| `PIP_SECRET` | (none) | Shared secret the watch sends as `X-Pip-Secret`. Required when `HOST` isn't loopback. The old names `MUSE_SECRET` and `X-Muse-Secret` still work for one release. |
 | `HOST` | `127.0.0.1` | `0.0.0.0` to reach the relay from a watch on your Wi-Fi. |
 | `PORT` | `8787` | |
 | `MODEL` | `claude-haiku-5-5` | Claude model for replies. |
@@ -281,7 +281,6 @@ iwatch-muse uses these models and libraries. They are downloaded at setup time, 
 
 - **Install and test on a real Series 3:** signing, installing, the microphone, speaker playback and the dictation sheet on watchOS 8.
 - **3D pets:** real breathing, blinking and talking animation instead of a scaled still.
-- **A new name:** move away from "Muse" to a name of its own (app name, bundle identifier and docs).
 - HTTPS for the relay outside your home Wi-Fi.
 
 <details>
@@ -319,4 +318,4 @@ See [SECURITY.md](SECURITY.md) for how to report a problem and what to do if you
 
 ## License
 
-**Not chosen yet.** The project owner hasn't decided on a license, so for now no license is granted and all rights are reserved by the author. The third-party models and libraries above keep their own licenses.
+[MIT](LICENSE), Copyright (c) 2026 rmadrazo97. The third-party models and libraries listed in [Credits](#credits-and-third-party-licenses) keep their own licenses; in particular, the Parakeet weights are CC-BY-4.0 and need the attribution above.
