@@ -1,0 +1,9 @@
+# Local speech models for the relay on Apple Silicon (MLX). One venv, one worker process.
+# Speech to text: Parakeet (code Apache-2.0; weights nvidia/parakeet-tdt-0.6b-v3, CC-BY-4.0)
+parakeet-mlx==0.8.0
+# Text to speech: Kokoro-82M (Apache-2.0) via mlx-audio (MIT)
+mlx-audio==0.6.10
+misaki[en]==0.9.4
+soundfile==0.14.0
+# English text processing model used by misaki (spaCy, MIT)
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

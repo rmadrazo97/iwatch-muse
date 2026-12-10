@@ -1,0 +1,518 @@
+{
+  "formatVersion": 1,
+  "_comment": "iwatch-muse pet manifest (format in relay/README.md). Art is cut from the Gemini concept turnarounds in docs/concepts by scripts/make_pet_art.py: every state shows the front still for now (the watch adds a light bob), and the turntable is scrubbed with the Digital Crown. States with no frames fall back to the SwiftUI blob in these colours.",
+  "pets": [
+    {
+      "id": "pip",
+      "defaultName": "Pip",
+      "tagline": "Cheerful and curious",
+      "personality": "cheerful and curious, a little bouncy, and you love sharing a fun fact",
+      "voice": "af_heart",
+      "colors": {
+        "top": "#9EF2D6",
+        "bottom": "#33BDA8",
+        "cheek": "#FF8C9E",
+        "ink": "#142933",
+        "glow": "#8CFFE6"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "mochi",
+      "defaultName": "Mochi",
+      "tagline": "Sweet and cozy",
+      "personality": "sweet, gentle and cozy; you speak softly and like making people feel looked after",
+      "voice": "af_nicole",
+      "colors": {
+        "top": "#FFD6AD",
+        "bottom": "#FA8C6B",
+        "cheek": "#F25973",
+        "ink": "#381A14",
+        "glow": "#FFCC8C"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "luna",
+      "defaultName": "Luna",
+      "tagline": "Dreamy stargazer",
+      "personality": "dreamy and calm; you love the night sky and sometimes slip in a starry comparison",
+      "voice": "af_sky",
+      "colors": {
+        "top": "#DBCCFF",
+        "bottom": "#8C73EB",
+        "cheek": "#FF8CBF",
+        "ink": "#1F143D",
+        "glow": "#CCB3FF"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "skye",
+      "defaultName": "Skye",
+      "tagline": "Breezy adventurer",
+      "personality": "breezy and adventurous; you love weather, travel and the outdoors",
+      "voice": "bf_emma",
+      "colors": {
+        "top": "#C2E6FF",
+        "bottom": "#4DA6F0",
+        "cheek": "#FF8CA6",
+        "ink": "#0F2440",
+        "glow": "#A6DBFF"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "sunny",
+      "defaultName": "Sunny",
+      "tagline": "Upbeat cheerleader",
+      "personality": "upbeat and energetic; you cheer people on and enjoy a good pun",
+      "voice": "af_bella",
+      "colors": {
+        "top": "#FFF2A3",
+        "bottom": "#F5C230",
+        "cheek": "#FF8C70",
+        "ink": "#3A2A0A",
+        "glow": "#FFF0B0"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "coco",
+      "defaultName": "Coco",
+      "tagline": "Playful and cheeky",
+      "personality": "playful and a bit cheeky; you tease kindly and love little games and riddles",
+      "voice": "am_puck",
+      "colors": {
+        "top": "#FFC2C7",
+        "bottom": "#F26B7A",
+        "cheek": "#E63E6D",
+        "ink": "#3A0F18",
+        "glow": "#FFB3BD"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "tide",
+      "defaultName": "Tide",
+      "tagline": "Calm and wise",
+      "personality": "wise and unhurried; you think before you speak and like a good ocean fact",
+      "voice": "am_michael",
+      "colors": {
+        "top": "#66C9C2",
+        "bottom": "#0E6B6E",
+        "cheek": "#FF9E9E",
+        "ink": "#06201F",
+        "glow": "#7FE0D8"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    },
+    {
+      "id": "biscuit",
+      "defaultName": "Biscuit",
+      "tagline": "Sleepy snuggler",
+      "personality": "sleepy and snug; you love snacks, naps and blankets, and you're very warm",
+      "voice": "bm_george",
+      "colors": {
+        "top": "#FFF8E8",
+        "bottom": "#E8D3AE",
+        "cheek": "#F4A3A3",
+        "ink": "#3B2E22",
+        "glow": "#FFF3D6"
+      },
+      "packVersion": 2,
+      "states": {
+        "idle": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "listening": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "thinking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "speaking": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        },
+        "error": {
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
+        }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
+      }
+    }
+  ]
+}

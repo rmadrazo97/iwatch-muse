@@ -1,0 +1,65 @@
+# XcodeGen spec for Pip, the iwatch-muse watch app.
+# The bundle identifier keeps the repo name (iwatchmuse) so installed data survives the rename.
+# Regenerate the project with:  cd WatchApp && xcodegen generate
+#
+# Target: Apple Watch Series 3 on watchOS 8.8.x (32-bit armv7k).
+# The committed deployment target is 8.0 on purpose. Building armv7k for watchOS 8
+# needs Xcode 26.x; Xcode 27 only accepts watchOS 9.0+ and arm64/arm64_32
+# (see README "Building").
+name: Pip
+options:
+  bundleIdPrefix: io.github.rmadrazo97.iwatchmuse
+  deploymentTarget:
+    watchOS: "8.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    WATCHOS_DEPLOYMENT_TARGET: "8.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set your own team in Xcode (Signing & Capabilities) or here.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Pip:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Pip
+      # The pet catalog (names, colours, voices; no art) so the first-run picker
+      # works before the relay is reachable. One source of truth with the relay.
+      - path: ../relay/pets/pets.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Pip
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rmadrazo97.iwatchmuse.watchkitapp
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "4"
+        INFOPLIST_KEY_CFBundleDisplayName: Pip
+        # Single-target, watch-only app (no iPhone companion).
+        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_WKApplication: YES
+        # Push-to-talk: the recording is sent to your own relay to be turned into text.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Pip listens while you talk, then sends the recording to your own relay to understand it."
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        ENABLE_PREVIEWS: YES
+      configs:
+        # Development only: NSAllowsLocalNetworking lets Debug builds use plain HTTP to
+        # local hostnames (e.g. http://my-mac.local:8787). Release has no exception, so
+        # hostnames need HTTPS. Bare IP addresses (http://192.168.1.20:8787) are not
+        # covered by ATS at all and are plain HTTP in either configuration.
+        Debug:
+          INFOPLIST_FILE: Config/Info-Debug.plist
+          GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Pip:
+    build:
+      targets:
+        Pip: all
+    run:
+      config: Debug
+    archive:
+      config: Release

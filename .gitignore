@@ -1,0 +1,44 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+WatchApp/build*/
+build/
+*.ipa
+*.xcarchive
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# Local scratch
+.sim-udid-tmp
+
+# Relay speech engines: downloaded models, Hugging Face cache, Python venvs
+relay/models/
+relay/.venv*/
+__pycache__/
+
+# Signing and keys: never commit these
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.cer
+*.pem
+*.key
+*.keychain
+*.keychain-db
+ExportOptions.plist
+
+# Other local files
+.venv/
+*.log
