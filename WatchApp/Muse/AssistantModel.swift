@@ -97,6 +97,7 @@ final class AssistantModel: ObservableObject {
         errorResetTask?.cancel()
         needsTextFieldInput = false
         Recorder.requestPermission { [weak self] granted in
+            museLog.info("microphone permission: \(granted)")
             guard let self = self, self.state != .thinking else { return }
             guard granted else {
                 // No microphone access: fall back to the system dictation sheet.
@@ -110,6 +111,7 @@ final class AssistantModel: ObservableObject {
                 let client = RelayClient(baseURL: self.settings.relayURL, secret: self.settings.relaySecret)
                 Task { await client.warmUp() }
             } catch {
+                museLog.error("recording failed to start: \(error.localizedDescription, privacy: .public)")
                 self.showError(error)
             }
         }
@@ -198,7 +200,7 @@ final class AssistantModel: ObservableObject {
         let context = history
         Task {
             do {
-                let answer = try await client.ask(text, history: context)
+                let answer = try await client.ask(text, history: context, voice: self.settings.relayVoice)
                 self.deliver(question: text, answer: answer)
             } catch {
                 self.showError(error)
@@ -218,26 +220,43 @@ final class AssistantModel: ObservableObject {
         let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
         let context = history
         Task {
-            defer { try? FileManager.default.removeItem(at: fileURL) }
+            defer {
+                #if DEBUG
+                // Debug builds keep the last question for diagnosis (overwritten each time).
+                let keep = fileURL.deletingLastPathComponent().appendingPathComponent("last-question.m4a")
+                try? FileManager.default.removeItem(at: keep)
+                try? FileManager.default.copyItem(at: fileURL, to: keep)
+                #endif
+                try? FileManager.default.removeItem(at: fileURL)
+            }
             do {
-                let result = try await client.askAudio(fileURL: fileURL, history: context)
+                let result = try await client.askAudio(fileURL: fileURL, history: context, voice: self.settings.relayVoice)
                 let question = String(result.transcript.prefix(self.maxTextChars))
                 self.heard = question
-                self.deliver(question: question, answer: result.reply)
+                self.deliver(question: question, answer: result.answer)
             } catch {
                 self.showError(error)
             }
         }
     }
 
-    private func deliver(question: String, answer: String) {
-        if !question.isEmpty { remember(user: question, assistant: answer) }
-        reply = answer
+    private func deliver(question: String, answer: Answer) {
+        if !question.isEmpty { remember(user: question, assistant: answer.reply) }
+        reply = answer.reply
         state = .speaking
         mouth.lastWordAt = Date()
         WKInterfaceDevice.current().play(.success)
-        speaker.speak(answer, voiceIdentifier: settings.voiceIdentifier)
-        scheduleSpeakingTimeout(for: answer)
+        // The relay's natural voice when it sent one; the watch's own voice otherwise
+        // (or if the clip won't play).
+        if let audio = answer.audio,
+           let duration = speaker.play(audio, fallbackText: answer.reply, voiceIdentifier: settings.voiceIdentifier) {
+            museLog.info("playing relay voice: \(audio.count) bytes, \(duration, format: .fixed(precision: 1))s")
+            scheduleSpeakingTimeout(seconds: duration + 3)
+        } else {
+            museLog.info("speaking on-device (relay audio: \(answer.audio?.count ?? 0) bytes)")
+            if answer.audio == nil { speaker.speak(answer.reply, voiceIdentifier: settings.voiceIdentifier) }
+            scheduleSpeakingTimeout(for: answer.reply)
+        }
     }
 
     func clearConversation() {
@@ -246,18 +265,36 @@ final class AssistantModel: ObservableObject {
         heard = ""
     }
 
+    /// Settings "Test voice": the relay voice if one is picked, else the watch's own.
     func previewVoice() {
-        speaker.speak("Hi, I'm \(settings.displayName).", voiceIdentifier: settings.voiceIdentifier)
+        let line = "Hi, I'm \(settings.displayName). Nice to meet you!"
+        guard settings.relayVoice != MuseSettings.deviceVoice else {
+            speaker.speak(line, voiceIdentifier: settings.voiceIdentifier)
+            return
+        }
+        let client = RelayClient(baseURL: settings.relayURL, secret: settings.relaySecret)
+        let voice = settings.relayVoice
+        Task {
+            if let audio = try? await client.speak(line, voice: voice) {
+                self.speaker.play(audio, fallbackText: line, voiceIdentifier: self.settings.voiceIdentifier)
+            } else {
+                self.speaker.speak(line, voiceIdentifier: self.settings.voiceIdentifier)
+            }
+        }
     }
 
     /// Safety net: if the synthesizer never reports that it finished (no audio
     /// route, muted, simulator quirks), return to idle after a generous estimate.
     private func scheduleSpeakingTimeout(for text: String) {
-        speakingTimeout?.cancel()
         // ~12 characters per second of speech, plus slack; works for languages without spaces.
-        let seconds = UInt64(min(60, 4 + text.count / 12))
+        scheduleSpeakingTimeout(seconds: Double(min(60, 4 + text.count / 12)))
+    }
+
+    private func scheduleSpeakingTimeout(seconds: TimeInterval) {
+        speakingTimeout?.cancel()
+        let nanoseconds = UInt64(min(60, max(1, seconds)) * 1_000_000_000)
         speakingTimeout = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanoseconds)
             guard !Task.isCancelled, let self = self, self.pinnedState == nil, self.state == .speaking else { return }
             self.speaker.stop()
             self.state = .idle

@@ -27,8 +27,10 @@ struct ContentView: View {
                     .onLongPressGesture(minimumDuration: 0.5) { assistant.startDictation() }
 
                 if showsReply {
+                    // Long replies get a smaller font; anything longer still
+                    // scrolls with the Digital Crown.
                     Text(assistant.reply)
-                        .font(.body)
+                        .font(assistant.reply.count > 70 ? .footnote : .body)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -70,7 +72,7 @@ struct ContentView: View {
     private var characterHeight: CGFloat {
         // Fill most of the first screen (Series 3: 136×170 or 156×195 points),
         // and make room for the reply text when there is one.
-        WKInterfaceDevice.current().screenBounds.height * (showsReply ? 0.45 : 0.62)
+        WKInterfaceDevice.current().screenBounds.height * (showsReply ? 0.34 : 0.62)
     }
 
     private var statusLine: String {

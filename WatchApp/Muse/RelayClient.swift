@@ -7,6 +7,19 @@ struct Turn: Codable, Equatable {
     let content: String
 }
 
+/// A reply from the relay: the text, plus a natural voice clip when the relay makes one.
+struct Answer {
+    let reply: String
+    /// AAC in an .m4a, ready for `AVAudioPlayer`. Nil means "speak it on the watch".
+    let audio: Data?
+}
+
+/// A relay voice offered in Settings.
+struct RelayVoice: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+}
+
 enum RelayError: LocalizedError {
     case badURL
     case http(Int, String?)
@@ -35,33 +48,62 @@ struct RelayClient {
     private struct AskBody: Encodable {
         let text: String
         let history: [Turn]
+        let voice: String
     }
 
     private struct AskResponse: Decodable {
-        let reply: String?
-        let error: String?
-    }
-
-    private struct AudioResponse: Decodable {
         let transcript: String?
         let reply: String?
+        /// Base64 AAC clip of the reply (optional).
+        let audio: String?
         let error: String?
+
+        var audioData: Data? { audio.flatMap { Data(base64Encoded: $0) } }
     }
 
-    func ask(_ text: String, history: [Turn]) async throws -> String {
+    private struct VoicesResponse: Decodable {
+        let defaultVoice: String?
+        let voices: [RelayVoice]?
+    }
+
+    /// `voice` is a relay voice id, "" for the relay's default, or "device" for no relay audio.
+    func ask(_ text: String, history: [Turn], voice: String) async throws -> Answer {
         var request = try makeRequest(path: "/ask")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: history))
+        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: history, voice: voice))
 
         let (data, response) = try await session.data(for: request)
         let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
         try check(response, error: decoded?.error)
-        return try nonEmpty(decoded?.reply)
+        return Answer(reply: try nonEmpty(decoded?.reply), audio: decoded?.audioData)
+    }
+
+    /// `GET {relayURL}/voices`: the natural voices the relay can speak with.
+    func voices() async throws -> (defaultVoice: String, voices: [RelayVoice]) {
+        var request = try makeRequest(path: "/voices")
+        request.httpMethod = "GET"
+        request.timeoutInterval = 10
+        let (data, response) = try await session.data(for: request)
+        try check(response, error: nil)
+        let decoded = try JSONDecoder().decode(VoicesResponse.self, from: data)
+        return (decoded.defaultVoice ?? "", decoded.voices ?? [])
+    }
+
+    /// `POST {relayURL}/speak`: a short voice preview clip (nil if the relay has no voice).
+    func speak(_ text: String, voice: String) async throws -> Data? {
+        var request = try makeRequest(path: "/speak")
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(AskBody(text: text, history: [], voice: voice))
+        let (data, response) = try await session.data(for: request)
+        let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
+        try check(response, error: decoded?.error)
+        return decoded?.audioData
     }
 
     /// `POST {relayURL}/ask-audio` with a multipart body (`audio` file + `history`
     /// JSON); the relay transcribes it and answers `{ transcript, reply }`.
-    func askAudio(fileURL: URL, history: [Turn]) async throws -> (transcript: String, reply: String) {
+    func askAudio(fileURL: URL, history: [Turn], voice: String) async throws -> (transcript: String, answer: Answer) {
         let audio = try Data(contentsOf: fileURL)
         let boundary = "muse-\(UUID().uuidString)"
         var body = Data()
@@ -70,6 +112,9 @@ struct RelayClient {
         append("Content-Disposition: form-data; name=\"history\"\r\n")
         append("Content-Type: application/json\r\n\r\n")
         body.append(try JSONEncoder().encode(history))
+        append("\r\n--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"voice\"\r\n\r\n")
+        append(voice)
         append("\r\n--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"audio\"; filename=\"question.m4a\"\r\n")
         append("Content-Type: audio/mp4\r\n\r\n")
@@ -81,10 +126,10 @@ struct RelayClient {
         request.httpBody = body
 
         let (data, response) = try await session.data(for: request)
-        let decoded = try? JSONDecoder().decode(AudioResponse.self, from: data)
+        let decoded = try? JSONDecoder().decode(AskResponse.self, from: data)
         try check(response, error: decoded?.error)
         let transcript = decoded?.transcript?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return (transcript, try nonEmpty(decoded?.reply))
+        return (transcript, Answer(reply: try nonEmpty(decoded?.reply), audio: decoded?.audioData))
     }
 
     /// `POST {relayURL}/warmup`, sent when recording starts so the relay's

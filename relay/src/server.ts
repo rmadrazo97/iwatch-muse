@@ -11,18 +11,25 @@
 //   ALLOW_OPEN=1       allow a real (non-mock) relay on the network without MUSE_SECRET
 //   MAX_CONCURRENT     default 4; MAX_PER_MINUTE default 30 (extra requests get 429)
 //   STT                speech to text for /ask-audio: auto (default) | parakeet | whisper | mock
-//                      auto = parakeet on Apple Silicon when its venv exists, else whisper;
+//                      auto = parakeet on Apple Silicon when .venv-speech exists, else whisper;
 //                      MOCK=1 defaults to mock. See README "Speech to text".
 //   WHISPER_MODEL      default models/ggml-base.en.bin; WHISPER_LANG default en; WHISPER_BIN
-//   PARAKEET_PYTHON    default .venv-parakeet/bin/python; PARAKEET_MODEL default
-//                      mlx-community/parakeet-tdt-0.6b-v3 (weights cached in models/hf)
+//   SPEECH_PYTHON      Python for the local speech worker (Parakeet + Kokoro, Apple Silicon),
+//                      default .venv-speech/bin/python; models are cached in models/hf
+//   PARAKEET_MODEL     default mlx-community/parakeet-tdt-0.6b-v3
+//   TTS                reply audio: auto (default) | kokoro | none | mock
+//                      auto = kokoro on Apple Silicon when .venv-speech exists, else none (the
+//                      watch speaks on-device); MOCK=1 defaults to mock. See README "Text to speech".
+//   KOKORO_VOICE       default af_heart; KOKORO_SPEED default 1.0
 
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { claudeReplier, createHandler, mockReplier } from "./relay.ts";
-import { mockTranscriber, parakeetTranscriber, whisperTranscriber, type Transcriber } from "./stt.ts";
+import { mockTranscriber, parakeetTranscriber, parakeetWarmUp, whisperTranscriber, type Transcriber } from "./stt.ts";
+import { kokoroSynthesizer, kokoroWarmUp, mockSynthesizer, type Synthesizer } from "./tts.ts";
+import { PythonWorker } from "./worker.ts";
 
 /** Reads a positive integer from the environment, or exits with a clear message. */
 function positiveInt(name: string, fallback: number): number {
@@ -68,38 +75,72 @@ const replier = mock ? mockReplier() : claudeReplier({ model, effort, maxTokens 
 
 // Paths default to the relay folder, whatever the current directory is.
 const relayDir = fileURLToPath(new URL("..", import.meta.url));
-const parakeetPython = process.env.PARAKEET_PYTHON ?? `${relayDir}.venv-parakeet/bin/python`;
+const speechPython = process.env.SPEECH_PYTHON ?? `${relayDir}.venv-speech/bin/python`;
 const appleSilicon = process.platform === "darwin" && process.arch === "arm64";
+const speechReady = appleSilicon && existsSync(speechPython);
 const sttEnv = (process.env.STT ?? (mock ? "mock" : "auto")).toLowerCase();
-const sttEngine = sttEnv === "auto" ? (appleSilicon && existsSync(parakeetPython) ? "parakeet" : "whisper") : sttEnv;
+const sttEngine = sttEnv === "auto" ? (speechReady ? "parakeet" : "whisper") : sttEnv;
+const ttsEnv = (process.env.TTS ?? (mock ? "mock" : "auto")).toLowerCase();
+const ttsEngine = ttsEnv === "auto" ? (speechReady ? "kokoro" : "none") : ttsEnv;
+if (!["parakeet", "whisper", "mock"].includes(sttEngine)) {
+  console.error(`STT must be auto, parakeet, whisper or mock (got "${sttEnv}").`);
+  process.exit(1);
+}
+if (!["kokoro", "none", "mock"].includes(ttsEngine)) {
+  console.error(`TTS must be auto, kokoro, none or mock (got "${ttsEnv}").`);
+  process.exit(1);
+}
+
+// Parakeet and Kokoro share one Python process so they share the GPU (two
+// processes made each step 2-3x slower on the M2 Max).
+const useParakeet = sttEngine === "parakeet";
+const useKokoro = ttsEngine === "kokoro";
+const speechWorker =
+  useParakeet || useKokoro
+    ? new PythonWorker({
+        name: "speech",
+        python: speechPython,
+        script: `${relayDir}speech/speech_worker.py`,
+        env: {
+          HF_HOME: process.env.HF_HOME ?? `${relayDir}models/hf`,
+          MUSE_STT_MODEL: useParakeet ? (process.env.PARAKEET_MODEL ?? "mlx-community/parakeet-tdt-0.6b-v3") : "",
+          MUSE_TTS_MODEL: useKokoro ? (process.env.KOKORO_MODEL ?? "prince-canuma/Kokoro-82M") : "",
+        },
+        log,
+        warmUp: async (w) => {
+          if (useParakeet) await parakeetWarmUp(w);
+          if (useKokoro) await kokoroWarmUp(w);
+        },
+      })
+    : undefined;
 
 function makeTranscriber(): Transcriber {
-  switch (sttEngine) {
-    case "mock":
-      return mockTranscriber();
-    case "parakeet":
-      return parakeetTranscriber({
-        python: parakeetPython,
-        script: `${relayDir}stt/parakeet_worker.py`,
-        model: process.env.PARAKEET_MODEL,
-        hfHome: process.env.HF_HOME ?? `${relayDir}models/hf`,
-        log,
-      });
-    case "whisper": {
-      const model = process.env.WHISPER_MODEL ?? `${relayDir}models/ggml-base.en.bin`;
-      if (!existsSync(model)) log(`Voice input is off until the whisper model exists at ${model} (see README).`);
-      return whisperTranscriber({ model, bin: process.env.WHISPER_BIN, language: process.env.WHISPER_LANG });
-    }
-    default:
-      console.error(`STT must be auto, parakeet, whisper or mock (got "${sttEnv}").`);
-      process.exit(1);
-  }
+  if (sttEngine === "mock") return mockTranscriber();
+  if (sttEngine === "parakeet") return parakeetTranscriber({ worker: speechWorker! });
+  const model = process.env.WHISPER_MODEL ?? `${relayDir}models/ggml-base.en.bin`;
+  if (!existsSync(model)) log(`Voice input is off until the whisper model exists at ${model} (see README).`);
+  return whisperTranscriber({ model, bin: process.env.WHISPER_BIN, language: process.env.WHISPER_LANG });
 }
 const transcriber = makeTranscriber();
+
+function makeSynthesizer(): Synthesizer | undefined {
+  if (ttsEngine === "none") return undefined;
+  if (ttsEngine === "mock") return mockSynthesizer();
+  const speed = Number(process.env.KOKORO_SPEED ?? "1");
+  return kokoroSynthesizer({
+    worker: speechWorker!,
+    defaultVoice: process.env.KOKORO_VOICE,
+    speed: Number.isFinite(speed) && speed > 0.5 && speed < 2 ? speed : 1,
+  });
+}
+const synthesizer = makeSynthesizer();
+// Load the models as soon as the relay starts, not on the first question.
+speechWorker?.ensureReady().catch((err) => log(`speech worker not ready: ${err instanceof Error ? err.message : err}`));
 const server = createServer(
   createHandler({
     replier,
     transcriber,
+    synthesizer,
     secret,
     log,
     maxConcurrent,
@@ -110,6 +151,7 @@ const server = createServer(
 server.listen(port, host, () => {
   log(`iwatch-muse relay listening on http://${host}:${port} (${mock ? "MOCK mode" : `model ${model}, effort ${effort}`})`);
   log(`Speech to text for /ask-audio: ${transcriber.name}`);
+  log(`Reply voice: ${synthesizer ? `${synthesizer.name} (default ${synthesizer.defaultVoice})` : "none (the watch speaks on-device)"}`);
   log(secret ? "Shared secret required (X-Muse-Secret)." : "No shared secret set (MUSE_SECRET): anyone who can reach this port can use the relay.");
   const lan = Object.values(networkInterfaces())
     .flat()
@@ -120,6 +162,7 @@ server.listen(port, host, () => {
 
 const shutdown = () => {
   transcriber.close?.();
+  synthesizer?.close?.();
   server.close();
   process.exit(0);
 };

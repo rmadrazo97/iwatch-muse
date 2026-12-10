@@ -6,6 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import Anthropic from "@anthropic-ai/sdk";
 import { cleanTranscript, SttFailedError, SttUnavailableError, type Transcriber } from "./stt.ts";
+import { DEVICE_VOICE, pickVoice, type Speech, type Synthesizer } from "./tts.ts";
 
 export interface Turn {
   role: "user" | "assistant";
@@ -31,7 +32,7 @@ export const LIMITS = {
 
 export const SYSTEM_PROMPT = `You are a small, friendly companion character who lives on the user's Apple Watch.
 Your words are read aloud by a text-to-speech voice through a tiny speaker, so:
-- Answer in one or two short, natural spoken sentences.
+- Answer in one or two short, natural spoken sentences, under about 25 words in total. The screen is tiny.
 - No markdown, lists, emoji, code, URLs or special symbols. Spell out anything a voice would stumble on.
 - Be warm and a little playful, but get to the point.
 - If you don't know or can't help, say so briefly and kindly.
@@ -87,7 +88,7 @@ export function sanitizeHistory(raw: unknown): Turn[] {
   return kept;
 }
 
-export function parseAskBody(raw: string): { text: string; history: Turn[] } {
+export function parseAskBody(raw: string): { text: string; history: Turn[]; voice?: string } {
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -95,10 +96,10 @@ export function parseAskBody(raw: string): { text: string; history: Turn[] } {
     throw new HttpError(400, "Body must be JSON.");
   }
   if (!body || typeof body !== "object") throw new HttpError(400, "Body must be a JSON object.");
-  const { text, history } = body as Record<string, unknown>;
+  const { text, history, voice } = body as Record<string, unknown>;
   if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "Please say something first.");
   if (text.length > LIMITS.maxTextChars) throw new HttpError(413, "That was too long for me. Try a shorter question.");
-  return { text: text.trim(), history: sanitizeHistory(history) };
+  return { text: text.trim(), history: sanitizeHistory(history), voice: typeof voice === "string" ? voice : undefined };
 }
 
 /** Constant-time comparison of the shared secret. Empty `expected` disables the check. */
@@ -271,7 +272,7 @@ function readBody(req: IncomingMessage, limit: number, tooLarge413 = TOO_LONG): 
 export async function parseAudioBody(
   body: Buffer,
   contentType: string | undefined,
-): Promise<{ audio: Uint8Array; audioType: string; history: Turn[] }> {
+): Promise<{ audio: Uint8Array; audioType: string; history: Turn[]; voice?: string }> {
   if (!contentType || !contentType.toLowerCase().startsWith("multipart/form-data")) {
     throw new HttpError(415, "Send the recording as multipart/form-data.");
   }
@@ -294,13 +295,21 @@ export async function parseAudioBody(
       throw new HttpError(400, "History must be JSON.");
     }
   }
-  return { audio: new Uint8Array(await audio.arrayBuffer()), audioType: audio.type || "audio/mp4", history };
+  const voice = form.get("voice");
+  return {
+    audio: new Uint8Array(await audio.arrayBuffer()),
+    audioType: audio.type || "audio/mp4",
+    history,
+    voice: typeof voice === "string" ? voice : undefined,
+  };
 }
 
 export interface HandlerOptions {
   replier: Replier;
   /** Speech to text for POST /ask-audio. Without one, that route answers 503. */
   transcriber?: Transcriber;
+  /** Text to speech for replies. Without one, replies are text only (the watch speaks them). */
+  synthesizer?: Synthesizer;
   secret: string;
   log?: (msg: string) => void;
   /** Requests handled at the same time; more get 429. */
@@ -333,6 +342,7 @@ export function createHandler(opts: HandlerOptions) {
     let status = 500;
     let historyTurns = 0;
     let sttMs: number | null = null;
+    let ttsMs: number | null = null;
     let note = "";
     let counted = false;
 
@@ -346,10 +356,11 @@ export function createHandler(opts: HandlerOptions) {
         respond(200, { ok: true });
         return;
       }
+      const routes: Record<string, string> = { "/ask": "POST", "/ask-audio": "POST", "/warmup": "POST", "/speak": "POST", "/voices": "GET" };
+      const method = routes[url.pathname];
+      if (!method) throw new HttpError(404, "Not found.");
+      if (req.method !== method) throw new HttpError(405, `Use ${method}.`);
       const isAudio = url.pathname === "/ask-audio";
-      const isWarmup = url.pathname === "/warmup";
-      if (url.pathname !== "/ask" && !isAudio && !isWarmup) throw new HttpError(404, "Not found.");
-      if (req.method !== "POST") throw new HttpError(405, "Use POST.");
 
       // Slow down online guessing of the shared secret.
       authFailures = authFailures.filter((t) => started - t < 60_000);
@@ -362,10 +373,17 @@ export function createHandler(opts: HandlerOptions) {
 
       // The watch started recording: wake the speech engine up while the user talks.
       // Cheap and coalesced in the engine, so it doesn't count against the limits.
-      if (isWarmup) {
+      if (url.pathname === "/warmup") {
         void opts.transcriber?.warm?.();
+        void opts.synthesizer?.warm?.();
         status = 204;
         res.writeHead(204).end();
+        return;
+      }
+      // The voices the watch can pick in Settings.
+      if (url.pathname === "/voices") {
+        const synth = opts.synthesizer;
+        respond(200, synth ? { engine: synth.name, defaultVoice: synth.defaultVoice, voices: synth.voices } : { engine: "none", defaultVoice: "", voices: [] });
         return;
       }
 
@@ -384,16 +402,39 @@ export function createHandler(opts: HandlerOptions) {
       const deadline = AbortSignal.timeout(budgetMs);
       const signal = AbortSignal.any([clientGone.signal, deadline]);
 
+      // Reply audio is a bonus: if it fails, the watch speaks the text itself.
+      const speak = async (text: string, voice: string | undefined): Promise<Record<string, unknown>> => {
+        const synth = opts.synthesizer;
+        if (!synth || voice === DEVICE_VOICE) return {};
+        const t = now();
+        let speech: Speech | null = null;
+        try {
+          speech = await synth.synthesize(text, pickVoice(synth, voice), signal);
+        } catch (err) {
+          if (res.destroyed) throw err;
+          note = `tts failed: ${err instanceof Error ? err.message.replace(/\s+/g, " ") : String(err)}`;
+        }
+        ttsMs = now() - t;
+        return speech ? { audio: speech.audio.toString("base64"), audioType: speech.contentType } : {};
+      };
+
+      if (url.pathname === "/speak") {
+        // Voice preview from Settings.
+        const { text, voice } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
+        respond(200, await speak(text.slice(0, 200), voice));
+        return;
+      }
+
       if (!isAudio) {
-        const { text, history } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
+        const { text, history, voice } = parseAskBody((await readBody(req, LIMITS.maxBodyBytes)).toString("utf8"));
         historyTurns = history.length;
         const reply = await opts.replier(text, history, signal);
-        respond(200, { reply });
+        respond(200, { reply, ...(await speak(reply, voice)) });
         return;
       }
 
       const body = await readBody(req, LIMITS.maxAudioBodyBytes, RECORDING_TOO_LONG);
-      const { audio, audioType, history } = await parseAudioBody(body, req.headers["content-type"]);
+      const { audio, audioType, history, voice } = await parseAudioBody(body, req.headers["content-type"]);
       historyTurns = history.length;
       if (!opts.transcriber) throw new SttUnavailableError("no speech-to-text engine configured");
       const sttStarted = now();
@@ -403,7 +444,7 @@ export function createHandler(opts: HandlerOptions) {
       // Silence or noise: say so instead of asking Claude about nothing.
       if (!transcript) throw new HttpError(422, "I didn't catch that. Try again.");
       const reply = await opts.replier(transcript, history, signal);
-      respond(200, { transcript, reply });
+      respond(200, { transcript, reply, ...(await speak(reply, voice)) });
     } catch (err) {
       if (err instanceof HttpError) {
         respond(err.status, { error: err.message }, err.status === 413 ? { Connection: "close" } : undefined);
@@ -441,7 +482,8 @@ export function createHandler(opts: HandlerOptions) {
       if (counted) inFlight -= 1;
       // One line per request. Never log what the user said (or its transcript) or the reply.
       const stt = sttMs === null ? "" : ` stt=${sttMs}ms`;
-      log(`${req.method} ${url.pathname} ${status} ${now() - started}ms history=${historyTurns}${stt}${note ? ` ${note}` : ""}`);
+      const tts = ttsMs === null ? "" : ` tts=${ttsMs}ms`;
+      log(`${req.method} ${url.pathname} ${status} ${now() - started}ms history=${historyTurns}${stt}${tts}${note ? ` ${note}` : ""}`);
     }
   };
 }

@@ -1,4 +1,9 @@
 import AVFoundation
+import os
+
+/// Recorder diagnostics: levels and outcomes only, never audio or words.
+/// Read with `log stream --predicate 'subsystem == "io.github.rmadrazo97.iwatchmuse"'`.
+let museLog = Logger(subsystem: "io.github.rmadrazo97.iwatchmuse", category: "voice")
 
 /// Shared between `Recorder` and `Speaker` so a late speech callback never
 /// deactivates the audio session while the microphone is recording.
@@ -39,6 +44,9 @@ final class Recorder: NSObject {
     private var heardSpeech = false
     private var loudTicks = 0
     private var lastLoudAt = Date()
+    private var peakLevel: Float = -160
+    /// Something clearly above the room noise was heard, even if not loud enough to count as speech.
+    private var maybeSpeech = false
 
     var isRecording: Bool { recorder != nil }
 
@@ -76,6 +84,8 @@ final class Recorder: NSObject {
         startedAt = Date()
         lastLoudAt = startedAt
         noiseFloor = 0
+        peakLevel = -160
+        maybeSpeech = false
         heardSpeech = false
         loudTicks = 0
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -103,6 +113,7 @@ final class Recorder: NSObject {
         let elapsed = Date().timeIntervalSince(startedAt)
         recorder.updateMeters()
         let level = recorder.averagePower(forChannel: 0) // dBFS, -160...0
+        peakLevel = max(peakLevel, level)
 
         // Learn the room's noise level in the first moments, then call anything
         // clearly above it speech.
@@ -110,7 +121,10 @@ final class Recorder: NSObject {
             noiseFloor = noiseFloor == 0 ? level : min(noiseFloor, level)
             return
         }
-        let threshold = min(max(noiseFloor + 12, -45), -20)
+        // +8 dB over the room: a +12 dB margin missed real speech (peak -31 dB)
+        // over a noisy -44 dB room. The relay drops clips that turn out silent.
+        let threshold = min(max(noiseFloor + 8, -50), -20)
+        if level > noiseFloor + 5 { maybeSpeech = true }
         if level > threshold {
             loudTicks += 1
             if loudTicks >= 2 { heardSpeech = true }
@@ -136,8 +150,11 @@ final class Recorder: NSObject {
         let url = recorder.url
         teardown()
         // A deliberate tap sends the clip even if the level check missed the
-        // speech (quiet voice, odd microphone); very short taps are dropped.
-        if heardSpeech || (userStopped && elapsed >= 0.6) {
+        // speech (quiet voice, odd microphone); very short taps are dropped. A
+        // timeout with something above the room noise is sent too: the relay
+        // answers "I didn't catch that" for silence, without asking Claude.
+        museLog.info("recording ended: userStopped=\(userStopped) speech=\(self.heardSpeech) elapsed=\(elapsed, format: .fixed(precision: 1))s floor=\(self.noiseFloor, format: .fixed(precision: 1))dB peak=\(self.peakLevel, format: .fixed(precision: 1))dB")
+        if heardSpeech || (userStopped && elapsed >= 0.6) || (!userStopped && maybeSpeech) {
             done?(.finished(url))
         } else {
             try? FileManager.default.removeItem(at: url)

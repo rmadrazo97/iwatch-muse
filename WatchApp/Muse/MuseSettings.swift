@@ -26,7 +26,11 @@ final class MuseSettings: ObservableObject {
         static let voice = "voiceIdentifier"
         static let look = "look"
         static let secret = "relaySecret"
+        static let relayVoice = "relayVoice"
     }
+
+    /// `relayVoice` value meaning "no relay audio, speak on the watch".
+    static let deviceVoice = "device"
 
     private let defaults: UserDefaults
 
@@ -35,6 +39,9 @@ final class MuseSettings: ObservableObject {
     /// Empty string means "system default voice for the current language".
     @Published var voiceIdentifier: String { didSet { defaults.set(voiceIdentifier, forKey: Key.voice) } }
     @Published var look: Look { didSet { defaults.set(look.rawValue, forKey: Key.look) } }
+    /// Natural voice made by the relay: a relay voice id, "" for the relay's
+    /// default, or `deviceVoice` for the watch's own voice.
+    @Published var relayVoice: String { didSet { defaults.set(relayVoice, forKey: Key.relayVoice) } }
     /// Optional shared secret sent as `X-Muse-Secret`. Empty means none.
     @Published var relaySecret: String { didSet { defaults.set(relaySecret, forKey: Key.secret) } }
 
@@ -45,6 +52,7 @@ final class MuseSettings: ObservableObject {
         voiceIdentifier = defaults.string(forKey: Key.voice) ?? ""
         look = Look(rawValue: defaults.string(forKey: Key.look) ?? "") ?? .mint
         relaySecret = defaults.string(forKey: Key.secret) ?? ""
+        relayVoice = defaults.string(forKey: Key.relayVoice) ?? ""
     }
 
     var displayName: String {

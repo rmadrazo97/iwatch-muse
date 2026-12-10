@@ -177,3 +177,18 @@ Owner request after the first live session: "make it use the mic to talk".
 - New relay route `POST /ask-audio` (multipart `audio` + `history`) → `{ transcript, reply }`, with the same secret check, rate limits and 25 s budget as `/ask`, and a 2 MB upload cap. Silence returns 422 without calling Claude.
 - Speech to text runs on the relay because Anthropic's API has no speech-to-text and watchOS has no `SFSpeechRecognizer`. The engines are pluggable via `STT`: Parakeet (parakeet-mlx, a long-lived worker, the default on Apple Silicon), whisper.cpp (anywhere) and mock (tests). Parakeet won on the M2 Max: 0.2–0.5 s warm vs 0.5–0.8 s for whisper `base`, and it was better on Spanish.
 - Verified in the watchOS 27.2 simulator with the Mac microphone: a spoken question was transcribed and answered by Claude. A real Series 3 microphone is unverified.
+
+## 20. Follow-up: natural voice
+
+Owner feedback: the on-device voice (`AVSpeechSynthesizer`) is too robotic, and long replies run off the screen.
+
+- The relay speaks the reply with **Kokoro-82M** (Apache-2.0) through mlx-audio (MIT) on Apple Silicon. It returns a small AAC clip (base64, mono, 24 kHz, 32 kbit/s) in the same JSON response. Engines are pluggable via `TTS`: `kokoro` (default when set up), `none` (on-device speech) and `mock` (tests).
+- Measured on the M2 Max:
+  - Kokoro MLX takes 0.26–0.64 s alone, or 0.73–0.9 s in the relay with encoding. It was picked as the most natural voice that adds under ~1 s.
+  - kokoro-onnx on CPU took 1–4.7 s.
+  - Piper took 0.52–1.1 s. Its maintained fork is GPL-3.0, so it isn't used.
+- Parakeet and Kokoro run in one Python worker. As two GPU processes they slowed each other 2–3×.
+- The watch plays the clip with `AVAudioPlayer` and drives the mouth from metering. It falls back to `AVSpeechSynthesizer` when there's no clip or the clip fails. Non-English replies are left to the watch voice, because the Kokoro voices offered are English.
+- Settings lists the relay voices (`GET /voices`; default Heart, warm). It has a preview (`POST /speak`) and a "Watch voice" option.
+- Replies are capped at about 25 words in the system prompt. While a reply shows, the character shrinks and long replies use a smaller font; the crown still scrolls.
+- Mic fix found while testing: the speech detector's +12 dB margin missed real speech in a noisy room (floor -44 dB, speech peak -31 dB), so nothing was sent. It now uses +8 dB, and a timeout with anything clearly above the room noise is still sent; the relay answers silence with 422 without calling Claude. Recorder diagnostics (levels only) go to the unified log.

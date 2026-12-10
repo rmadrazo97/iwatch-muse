@@ -48,10 +48,12 @@ On the charger it shows a lightning bolt and gives a little haptic tap.
 
 1. Tap the character and talk. Pip listens (the listening look, a haptic) and stops on its own after about 1.5 s of quiet, after 6 s if you say nothing, or at 20 s. Tap again to send early.
 2. The watch records a small AAC file (mono, 16 kHz, about 3 KB per second) and sends it to `POST {relayURL}/ask-audio` together with the conversation history.
-3. The relay turns the recording into text with a local open-source engine (Parakeet on Apple Silicon, whisper.cpp elsewhere), asks Claude (`claude-haiku-5-5` by default) and returns `{ "transcript": "...", "reply": "..." }`. The watch shows "You: …" with what it heard.
+3. The relay turns the recording into text with a local open-source engine (Parakeet on Apple Silicon, whisper.cpp elsewhere). It asks Claude (`claude-haiku-5-5` by default) for a reply of one or two short sentences, and speaks the reply with a natural local voice (Kokoro). It returns `{ "transcript", "reply", "audio" }`. The watch shows "You: …" with what it heard.
+4. The watch plays the reply clip with `AVAudioPlayer`, and Pip's mouth follows the loudness. It shows the reply under the character and taps your wrist. If there's no clip (other languages, no TTS on the relay, or **Watch voice** picked in Settings), it speaks with `AVSpeechSynthesizer` instead. Long replies use a smaller font and scroll with the Digital Crown.
 
-Typing is the fallback: **long-press** the character for the system dictation/scribble sheet, or tap the **Ask Pip…** field. Those send text to `POST {relayURL}/ask` and get `{ "reply": "..." }`. If microphone access is denied, a tap opens the same sheet.
-4. The watch speaks the reply with `AVSpeechSynthesizer`, shows it under the character and taps your wrist. Scroll the reply with the Digital Crown.
+Typing is the fallback: **long-press** the character for the system dictation/scribble sheet, or tap the **Ask Pip…** field. Those send text to `POST {relayURL}/ask` and get the same reply and audio. If microphone access is denied, a tap opens the same sheet.
+
+Settings → **Voice** lists the relay's voices (Heart, warm, is the default). **Test voice** plays a preview, and **Watch voice** chooses the on-device voice used as the fallback.
 
 ### watchOS 8 choices
 
@@ -61,6 +63,7 @@ The app targets **watchOS 8.0** and only uses APIs that exist there. Each delibe
 - `ObservableObject` + `@Published`, not the `@Observable` macro (watchOS 10).
 - Voice through `AVAudioRecorder` with metering and `AVAudioSession.requestRecordPermission` (watchOS 4+), not `AVAudioApplication` (watchOS 10). `SFSpeechRecognizer` doesn't exist on watchOS, so speech-to-text runs on the relay.
 - System dictation through `WKExtension…presentTextInputController` (long press) with a `TextField` fallback.
+- Reply audio through `AVAudioPlayer` with metering (watchOS 3+), with `AVSpeechSynthesizer` as the fallback.
 - Plain HTTPS request/response via `URLSession`. No WebSockets: TN3135 only allows low-level networking on watchOS for audio-streaming apps.
 - `TimelineView(.animation(minimumInterval:paused:))` (watchOS 8) for the animation, capped at 20 fps for the Series 3.
 - `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
@@ -146,7 +149,7 @@ The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.
 - Recording on a real watch. In the watchOS 27.2 simulator the microphone recorded from the Mac's mic, and a spoken question ("What is the capital of Japan?") came back transcribed and answered. Microphone quality, the silence thresholds and the permission prompt on a Series 3 with watchOS 8 are untested.
 - The dictation sheet opened from a long press on watchOS 8. On the watchOS 27.2 simulator the tap opens the system input sheet; dictation itself isn't available there. If `visibleInterfaceController` is nil on watchOS 8, the status line points at the **Ask Pip…** field instead. That field path hasn't been driven by hand yet.
 - That the single-target watch-only app shape (`WKApplication` + `WKWatchOnly`) installs and launches on watchOS 8.
-- Speech volume and quality through the Series 3 speaker, and which voices watchOS 8 offers.
+- Speaker playback of app audio (the relay's voice clip through `AVAudioPlayer`) on a real Series 3 with watchOS 8. In the simulator the clip plays through the Mac. Also unverified: speech volume and quality through the Series 3 speaker, and which on-device voices watchOS 8 offers.
 - Real Claude replies have only been exercised from the Mac simulator and with `curl`, not from a watch on Wi-Fi.
 
 ## License
