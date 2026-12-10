@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PythonWorker } from "./worker.ts";
+import { childEnv, type PythonWorker } from "./worker.ts";
 
 export interface VoiceInfo {
   id: string;
@@ -86,7 +86,7 @@ export function encodeAac(wavPath: string, outPath: string, ffmpeg: string, sign
     ? ["/usr/bin/afconvert", ["-f", "m4af", "-d", "aac", "-b", "32000", "-c", "1", wavPath, outPath]]
     : [ffmpeg, ["-nostdin", "-loglevel", "error", "-y", "-i", wavPath, "-ac", "1", "-c:a", "aac", "-b:a", "32k", "-movflags", "+faststart", outPath]];
   return new Promise((resolve, reject) => {
-    execFile(file, args, { signal, timeout: 10_000 }, (err) => {
+    execFile(file, args, { signal, timeout: 10_000, env: childEnv() }, (err) => {
       if (!err) return resolve();
       if (err.name === "AbortError") return reject(signal?.reason ?? err);
       reject(new TtsError(`${file} failed: ${err.message.split("\n")[0]}`));

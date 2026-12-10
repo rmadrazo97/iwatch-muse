@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WorkerFailedError, WorkerUnavailableError, type PythonWorker } from "./worker.ts";
+import { childEnv, WorkerFailedError, WorkerUnavailableError, type PythonWorker } from "./worker.ts";
 
 export interface Transcriber {
   readonly name: string;
@@ -69,7 +69,7 @@ export async function withTempAudio<T>(audio: Uint8Array, contentType: string, f
 /** Runs a program (argument array, no shell); killed on abort or timeout. */
 export function run(file: string, args: string[], signal: AbortSignal | undefined, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { signal, timeout: timeoutMs, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+    execFile(file, args, { signal, timeout: timeoutMs, maxBuffer: 1024 * 1024, env: childEnv() }, (err, stdout) => {
       if (err) {
         if ((err as NodeJS.ErrnoException).code === "ENOENT") {
           reject(new SttUnavailableError(`${file} is not installed`));

@@ -12,6 +12,12 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 
+/** The relay's environment minus its secrets, for child processes (Python, ffmpeg, whisper). */
+export function childEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const { ANTHROPIC_API_KEY: _key, MUSE_SECRET: _secret, ...rest } = process.env;
+  return { ...rest, ...extra };
+}
+
 export interface WorkerOptions {
   /** Short label for logs, e.g. "stt parakeet". */
   name: string;
@@ -131,7 +137,7 @@ export class PythonWorker {
     if (!existsSync(python)) return Promise.reject(new WorkerUnavailableError(`${name}: Python not found at ${python}`));
     const started = Date.now();
     const proc = spawn(python, [script], {
-      env: { ...process.env, ...this.opts.env, HF_HUB_DISABLE_PROGRESS_BARS: "1", PYTHONUNBUFFERED: "1" },
+      env: childEnv({ ...this.opts.env, HF_HUB_DISABLE_PROGRESS_BARS: "1", PYTHONUNBUFFERED: "1" }),
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.child = proc;

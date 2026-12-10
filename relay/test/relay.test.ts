@@ -346,3 +346,20 @@ test("upstream errors map to safe statuses", async () => {
     });
   }
 });
+
+test("child processes don't inherit the relay's secrets", async () => {
+  const { childEnv } = await import("../src/worker.ts");
+  const saved = { key: process.env.ANTHROPIC_API_KEY, secret: process.env.MUSE_SECRET };
+  process.env.ANTHROPIC_API_KEY = "sk-test-not-real";
+  process.env.MUSE_SECRET = "shh";
+  try {
+    const env = childEnv({ EXTRA: "1" });
+    assert.equal(env.ANTHROPIC_API_KEY, undefined);
+    assert.equal(env.MUSE_SECRET, undefined);
+    assert.equal(env.EXTRA, "1");
+    assert.equal(env.PATH, process.env.PATH);
+  } finally {
+    if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = saved.key;
+    if (saved.secret === undefined) delete process.env.MUSE_SECRET; else process.env.MUSE_SECRET = saved.secret;
+  }
+});
