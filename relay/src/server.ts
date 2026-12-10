@@ -6,10 +6,11 @@
 //   EFFORT             low | medium | high (default low)
 //   MAX_TOKENS         default 1024 (includes the model's thinking)
 //   MOCK=1             canned replies, no key, no network
-//   MUSE_SECRET        optional shared secret; the watch sends it as X-Muse-Secret
+//   PIP_SECRET         optional shared secret; the watch sends it as X-Pip-Secret
+//                      (the old MUSE_SECRET / X-Muse-Secret still work for one release)
 //   PORT / HOST        default 8787 / 127.0.0.1 (this Mac only). For a real watch on Wi-Fi
-//                      use HOST=0.0.0.0 together with MUSE_SECRET.
-//   ALLOW_OPEN=1       allow a real (non-mock) relay on the network without MUSE_SECRET
+//                      use HOST=0.0.0.0 together with PIP_SECRET.
+//   ALLOW_OPEN=1       allow a real (non-mock) relay on the network without PIP_SECRET
 //   MAX_CONCURRENT     default 4; MAX_PER_MINUTE default 30 (extra requests get 429)
 //   STT                speech to text for /ask-audio: auto (default) | parakeet | whisper | mock
 //                      auto = parakeet on Apple Silicon when .venv-speech exists, else whisper;
@@ -28,7 +29,7 @@ import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
-import { claudeReplier, createHandler, mockReplier } from "./relay.ts";
+import { claudeReplier, createHandler, mockReplier, secretFromEnv } from "./relay.ts";
 import { mockTranscriber, parakeetTranscriber, parakeetWarmUp, whisperTranscriber, type Transcriber } from "./stt.ts";
 import { kokoroSynthesizer, kokoroWarmUp, mockSynthesizer, type Synthesizer } from "./tts.ts";
 import { PythonWorker } from "./worker.ts";
@@ -49,7 +50,7 @@ function positiveInt(name: string, fallback: number): number {
 const mock = process.env.MOCK === "1" || process.env.MOCK === "true";
 const port = positiveInt("PORT", 8787);
 const host = process.env.HOST ?? "127.0.0.1";
-const secret = process.env.MUSE_SECRET ?? "";
+const { secret, legacy: legacySecretName } = secretFromEnv(process.env);
 const model = process.env.MODEL ?? "claude-haiku-5-5";
 const effortEnv = process.env.EFFORT ?? "low";
 const effort = effortEnv === "medium" || effortEnv === "high" ? effortEnv : "low";
@@ -67,7 +68,7 @@ const loopbackOnly = host === "127.0.0.1" || host === "::1" || host === "localho
 const allowOpen = process.env.ALLOW_OPEN === "1";
 if (!mock && !secret && !loopbackOnly && !allowOpen) {
   console.error(
-    "Refusing to start an open relay: set MUSE_SECRET (and the same value in the watch's Settings),\n" +
+    "Refusing to start an open relay: set PIP_SECRET (and the same value in the watch's Settings),\n" +
       "or HOST=127.0.0.1 for local-only use, or ALLOW_OPEN=1 if you really want no secret.",
   );
   process.exit(1);
@@ -106,8 +107,8 @@ const speechWorker =
         script: `${relayDir}speech/speech_worker.py`,
         env: {
           HF_HOME: process.env.HF_HOME ?? `${relayDir}models/hf`,
-          MUSE_STT_MODEL: useParakeet ? (process.env.PARAKEET_MODEL ?? "mlx-community/parakeet-tdt-0.6b-v3") : "",
-          MUSE_TTS_MODEL: useKokoro ? (process.env.KOKORO_MODEL ?? "prince-canuma/Kokoro-82M") : "",
+          PIP_STT_MODEL: useParakeet ? (process.env.PARAKEET_MODEL ?? "mlx-community/parakeet-tdt-0.6b-v3") : "",
+          PIP_TTS_MODEL: useKokoro ? (process.env.KOKORO_MODEL ?? "prince-canuma/Kokoro-82M") : "",
         },
         log,
         warmUp: async (w) => {
@@ -166,17 +167,18 @@ server.listen(port, host, () => {
   log(`Reply voice: ${synthesizer ? `${synthesizer.name} (default ${synthesizer.defaultVoice})` : "none (the watch speaks on-device)"}`);
   log(
     secret
-      ? "Shared secret required (X-Muse-Secret)."
+      ? "Shared secret required (X-Pip-Secret)."
       : loopbackOnly
-        ? "No shared secret set (MUSE_SECRET); only this Mac can reach the relay."
-        : "No shared secret set (MUSE_SECRET): anyone who can reach this port can use the relay.",
+        ? "No shared secret set (PIP_SECRET); only this Mac can reach the relay."
+        : "No shared secret set (PIP_SECRET): anyone who can reach this port can use the relay.",
   );
   const lan = Object.values(networkInterfaces())
     .flat()
     .filter((a) => a && a.family === "IPv4" && !a.internal)
     .map((a) => `http://${a!.address}:${port}`);
   if (lan.length && !loopbackOnly) log(`Relay URL for the watch (same Wi-Fi): ${lan.join("  or  ")}`);
-  if (loopbackOnly) log("Listening on this Mac only (simulator). For a real watch set HOST=0.0.0.0 and MUSE_SECRET.");
+  if (loopbackOnly) log("Listening on this Mac only (simulator). For a real watch set HOST=0.0.0.0 and PIP_SECRET.");
+  if (legacySecretName) log("MUSE_SECRET is the old name and will stop working after the next release: rename it to PIP_SECRET.");
 });
 
 const shutdown = () => {

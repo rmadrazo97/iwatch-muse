@@ -141,6 +141,27 @@ export function secretMatches(expected: string, provided: string | undefined): b
   return timingSafeEqual(a, b);
 }
 
+/** Header the watch sends the shared secret in. */
+export const SECRET_HEADER = "x-pip-secret";
+/** Old name, still accepted for one release (remove after the next release). */
+export const LEGACY_SECRET_HEADER = "x-muse-secret";
+
+/** The shared secret from a request: `X-Pip-Secret`, or the old `X-Muse-Secret`. */
+export function providedSecret(headers: IncomingMessage["headers"]): string | undefined {
+  const raw = headers[SECRET_HEADER] ?? headers[LEGACY_SECRET_HEADER];
+  return Array.isArray(raw) ? raw[0] : raw;
+}
+
+/**
+ * The relay's shared secret: `PIP_SECRET`, or the old `MUSE_SECRET` for one release.
+ * `legacy` is true when only the old name was set, so the caller can warn.
+ */
+export function secretFromEnv(env: NodeJS.ProcessEnv): { secret: string; legacy: boolean } {
+  if (env.PIP_SECRET) return { secret: env.PIP_SECRET, legacy: false };
+  if (env.MUSE_SECRET) return { secret: env.MUSE_SECRET, legacy: true };
+  return { secret: "", legacy: false };
+}
+
 // ---------------------------------------------------------------- repliers
 
 const MOCK_REPLIES = [
@@ -398,8 +419,7 @@ export function createHandler(opts: HandlerOptions) {
       // Slow down online guessing of the shared secret.
       authFailures = authFailures.filter((t) => started - t < 60_000);
       if (authFailures.length >= maxAuthFailures) throw new HttpError(429, BUSY);
-      const header = req.headers["x-muse-secret"];
-      if (!secretMatches(opts.secret, Array.isArray(header) ? header[0] : header)) {
+      if (!secretMatches(opts.secret, providedSecret(req.headers))) {
         authFailures.push(started);
         throw new HttpError(401, "Wrong or missing shared secret.");
       }

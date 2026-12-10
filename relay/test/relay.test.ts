@@ -14,6 +14,7 @@ import {
   SYSTEM_PROMPT,
   type MessagesClient,
   sanitizeHistory,
+  secretFromEnv,
   secretMatches,
   toSpeakable,
   type Replier,
@@ -99,9 +100,21 @@ test("rejects bad input", async () => {
 test("shared secret is enforced when set", async () => {
   await withServer(mockReplier(), "s3cret", async (base) => {
     assert.equal((await post(base, { text: "hi" })).status, 401);
-    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "wrong!" })).status, 401);
-    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "s3cret" })).status, 200);
+    assert.equal((await post(base, { text: "hi" }, { "X-Pip-Secret": "wrong!" })).status, 401);
+    assert.equal((await post(base, { text: "hi" }, { "X-Pip-Secret": "s3cret" })).status, 200);
   });
+});
+
+test("the old X-Muse-Secret header and MUSE_SECRET env var still work for one release", async () => {
+  await withServer(mockReplier(), "s3cret", async (base) => {
+    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "s3cret" })).status, 200);
+    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "wrong!" })).status, 401);
+  });
+  assert.deepEqual(secretFromEnv({ PIP_SECRET: "new" }), { secret: "new", legacy: false });
+  assert.deepEqual(secretFromEnv({ MUSE_SECRET: "old" }), { secret: "old", legacy: true });
+  assert.deepEqual(secretFromEnv({ PIP_SECRET: "new", MUSE_SECRET: "old" }), { secret: "new", legacy: false });
+  assert.deepEqual(secretFromEnv({ MUSE_SECRET: "" }), { secret: "", legacy: false });
+  assert.deepEqual(secretFromEnv({}), { secret: "", legacy: false });
 });
 
 test("unexpected replier errors become a 500 JSON error", async () => {
@@ -127,8 +140,8 @@ test("helpers", () => {
 test("error strings are plain text the watch can show", async () => {
   await withServer(mockReplier(), "s", async (base) => {
     for (const res of [
-      await post(base, { text: "" }, { "X-Muse-Secret": "s" }),
-      await post(base, { text: "x".repeat(5000) }, { "X-Muse-Secret": "s" }),
+      await post(base, { text: "" }, { "X-Pip-Secret": "s" }),
+      await post(base, { text: "x".repeat(5000) }, { "X-Pip-Secret": "s" }),
       await post(base, { text: "hi" }),
     ]) {
       const { error } = (await res.json()) as { error: string };
@@ -164,9 +177,9 @@ test("too many requests get 429", async () => {
 
 test("wrong-secret attempts are capped", { timeout: 5000 }, async () => {
   await withServer(mockReplier(), "right", async (base) => {
-    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "w1" })).status, 401);
-    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "w2" })).status, 401);
-    assert.equal((await post(base, { text: "hi" }, { "X-Muse-Secret": "w3" })).status, 429);
+    assert.equal((await post(base, { text: "hi" }, { "X-Pip-Secret": "w1" })).status, 401);
+    assert.equal((await post(base, { text: "hi" }, { "X-Pip-Secret": "w2" })).status, 401);
+    assert.equal((await post(base, { text: "hi" }, { "X-Pip-Secret": "w3" })).status, 429);
   }, { maxAuthFailuresPerMinute: 2 });
 });
 
@@ -256,7 +269,7 @@ test("client that drops mid-upload is logged as 499 on one line", { timeout: 500
 test("logs one line per request without user text", async () => {
   const lines: string[] = [];
   await withServer(mockReplier(), "s", async (base) => {
-    await post(base, { text: "secret question" }, { "X-Muse-Secret": "s" });
+    await post(base, { text: "secret question" }, { "X-Pip-Secret": "s" });
     await post(base, { text: "secret question" });
   }, { log: (m) => lines.push(m) });
   assert.equal(lines.length, 2);
@@ -349,17 +362,18 @@ test("upstream errors map to safe statuses", async () => {
 
 test("child processes don't inherit the relay's secrets", async () => {
   const { childEnv } = await import("../src/worker.ts");
-  const saved = { key: process.env.ANTHROPIC_API_KEY, secret: process.env.MUSE_SECRET };
-  process.env.ANTHROPIC_API_KEY = "sk-test-not-real";
-  process.env.MUSE_SECRET = "shh";
+  const names = ["ANTHROPIC_API_KEY", "PIP_SECRET", "MUSE_SECRET"];
+  const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]));
+  for (const n of names) process.env[n] = `test-${n}`;
   try {
     const env = childEnv({ EXTRA: "1" });
-    assert.equal(env.ANTHROPIC_API_KEY, undefined);
-    assert.equal(env.MUSE_SECRET, undefined);
+    for (const n of names) assert.equal(env[n], undefined);
     assert.equal(env.EXTRA, "1");
     assert.equal(env.PATH, process.env.PATH);
   } finally {
-    if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = saved.key;
-    if (saved.secret === undefined) delete process.env.MUSE_SECRET; else process.env.MUSE_SECRET = saved.secret;
+    for (const n of names) {
+      if (saved[n] === undefined) delete process.env[n];
+      else process.env[n] = saved[n];
+    }
   }
 });

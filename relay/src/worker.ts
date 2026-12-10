@@ -14,7 +14,7 @@ import { createInterface } from "node:readline";
 
 /** The relay's environment minus its secrets, for child processes (Python, ffmpeg, whisper). */
 export function childEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const { ANTHROPIC_API_KEY: _key, MUSE_SECRET: _secret, ...rest } = process.env;
+  const { ANTHROPIC_API_KEY: _key, PIP_SECRET: _secret, MUSE_SECRET: _legacySecret, ...rest } = process.env;
   return { ...rest, ...extra };
 }
 

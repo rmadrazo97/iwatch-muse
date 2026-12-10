@@ -89,13 +89,13 @@ test("non-English replies are left to the watch's own voice", async () => {
 test("GET /voices lists the voices; POST /speak previews one", async () => {
   await withServer({ synthesizer: mockSynthesizer(), secret: "s" }, async (base) => {
     assert.equal((await fetch(`${base}/voices`)).status, 401);
-    const voices = (await (await fetch(`${base}/voices`, { headers: { "X-Muse-Secret": "s" } })).json()) as Record<string, unknown>;
+    const voices = (await (await fetch(`${base}/voices`, { headers: { "X-Pip-Secret": "s" } })).json()) as Record<string, unknown>;
     assert.equal(voices.engine, "mock");
     assert.equal(voices.defaultVoice, "mock_warm");
     assert.equal((voices.voices as unknown[]).length, 2);
-    const spoken = (await (await ask(base, { text: "Hi, I'm Pip." }, "/speak", { "X-Muse-Secret": "s" })).json()) as Record<string, string>;
+    const spoken = (await (await ask(base, { text: "Hi, I'm Pip." }, "/speak", { "X-Pip-Secret": "s" })).json()) as Record<string, string>;
     assert.ok(spoken.audio);
-    assert.equal((await fetch(`${base}/voices`, { method: "POST", headers: { "X-Muse-Secret": "s" } })).status, 405);
+    assert.equal((await fetch(`${base}/voices`, { method: "POST", headers: { "X-Pip-Secret": "s" } })).status, 405);
   });
   await withServer({}, async (base) => {
     const voices = (await (await fetch(`${base}/voices`)).json()) as Record<string, unknown>;

@@ -4,8 +4,8 @@ One process holds both local models, so they share the GPU instead of two
 processes fighting over it (measured: 0.6-1.6 s per step with two processes,
 0.2-0.6 s with one):
 
-  - speech to text: Parakeet TDT 0.6B v3 via parakeet-mlx  (MUSE_STT_MODEL)
-  - text to speech: Kokoro-82M via mlx-audio                 (MUSE_TTS_MODEL)
+  - speech to text: Parakeet TDT 0.6B v3 via parakeet-mlx  (PIP_STT_MODEL)
+  - text to speech: Kokoro-82M via mlx-audio                 (PIP_TTS_MODEL)
 
 Either can be turned off by leaving its variable empty. Protocol, one JSON
 object per line:
@@ -27,8 +27,8 @@ import sys
 
 
 def main() -> None:
-    stt_id = os.environ.get("MUSE_STT_MODEL", "")
-    tts_id = os.environ.get("MUSE_TTS_MODEL", "")
+    stt_id = os.environ.get("PIP_STT_MODEL", "")
+    tts_id = os.environ.get("PIP_TTS_MODEL", "")
     try:
         import numpy as np
         import soundfile as sf

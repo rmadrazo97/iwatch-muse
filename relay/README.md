@@ -11,7 +11,7 @@ MOCK=1 npm start                    # canned replies, no key, no network
 cp .env.example .env                # then put your key in .env (never commit it)
 node --env-file=.env src/server.ts
 # for a real watch on your Wi-Fi: listen on the network, with a shared secret
-#   in .env:  HOST=0.0.0.0  and  MUSE_SECRET=<output of: openssl rand -hex 16>
+#   in .env:  HOST=0.0.0.0  and  PIP_SECRET=<output of: openssl rand -hex 16>
 #   and enter the same secret in the watch's Settings
 ```
 
@@ -165,10 +165,10 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 | `EFFORT` | `low` | `low`, `medium` or `high`. `output_config.effort` is sent with every request; if you point `MODEL` at an older model that doesn't support effort, remove it in `src/relay.ts`. |
 | `MAX_TOKENS` | `1024` | Claude Haiku 5.5 thinks by default and thinking counts against this cap, so keep headroom even though replies are short. |
 | `MOCK` | | `1` = canned replies |
-| `MUSE_SECRET` | | requests must carry the same value in `X-Muse-Secret` (compared in constant time). Required for a real relay on the network (see below). |
-| `ALLOW_OPEN` | | `1` lets a real relay run on the network without `MUSE_SECRET` (not recommended) |
+| `PIP_SECRET` | | requests must carry the same value in `X-Pip-Secret` (compared in constant time). The old names `MUSE_SECRET` and `X-Muse-Secret` are still accepted for one release, and the relay logs a reminder to rename. Required for a real relay on the network (see below). |
+| `ALLOW_OPEN` | | `1` lets a real relay run on the network without `PIP_SECRET` (not recommended) |
 | `MAX_CONCURRENT` / `MAX_PER_MINUTE` | `4` / `30` | extra requests get `429` |
-| `PORT` / `HOST` | `8787` / `127.0.0.1` | `HOST=0.0.0.0` to reach it from a watch on your Wi-Fi (needs `MUSE_SECRET`) |
+| `PORT` / `HOST` | `8787` / `127.0.0.1` | `HOST=0.0.0.0` to reach it from a watch on your Wi-Fi (needs `PIP_SECRET`) |
 | `STT` | `auto` | `auto`, `parakeet`, `whisper` or `mock` (see [Speech to text](#speech-to-text)) |
 | `TTS` | `auto` | `auto`, `kokoro`, `none` or `mock` (see [Text to speech](#text-to-speech)) |
 | `SPEECH_PYTHON` | `.venv-speech/bin/python` | Python for the local speech worker; models are cached in `models/hf` (`HF_HOME`) |
@@ -181,16 +181,16 @@ The system prompt (in `src/relay.ts`) asks for one or two short spoken sentences
 
 ## Reaching it from the watch
 
-Set `HOST=0.0.0.0` and `MUSE_SECRET`, use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#building-for-a-real-series-3) for the ATS details. Plain HTTP is readable by anyone on the network, so for anything beyond your home Wi-Fi put the relay behind HTTPS.
+Set `HOST=0.0.0.0` and `PIP_SECRET`, use the same Wi-Fi and the Mac's LAN IP. See the root [README](../README.md#building-for-a-real-series-3) for the ATS details. Plain HTTP is readable by anyone on the network, so for anything beyond your home Wi-Fi put the relay behind HTTPS.
 
 ## Guard rails
 
 - **Local by default.** The relay listens on `127.0.0.1` unless you set `HOST`.
-- **No open relay by accident.** Without `MOCK=1`, the relay refuses to start when it listens on the network (`HOST` other than loopback) and `MUSE_SECRET` is unset, unless `ALLOW_OPEN=1`. Otherwise anyone on the Wi-Fi could spend your API credit.
+- **No open relay by accident.** Without `MOCK=1`, the relay refuses to start when it listens on the network (`HOST` other than loopback) and `PIP_SECRET` is unset, unless `ALLOW_OPEN=1`. Otherwise anyone on the Wi-Fi could spend your API credit.
 - **Limits:** at most `MAX_CONCURRENT` requests at once, `MAX_PER_MINUTE` per minute and 10 wrong-secret attempts per minute (`429` beyond that). Use a long random secret, e.g. `openssl rand -hex 16`. JSON bodies over 32 KB and audio uploads over 2 MB get `413`. History is capped at 16 turns and 4,000 characters, oldest dropped first.
 - **Time budget:** the watch waits 30 s. On `/ask-audio`, transcription runs inside the same 25 s deadline, and the engine process is killed if the deadline passes or the watch disconnects. Each Claude attempt times out after 12 s, with one retry, and a 25 s deadline covers the whole request, including any `Retry-After` wait. Past it the watch gets the friendly "busy" line (503). If the watch disconnects, the upstream call is aborted.
 - **Logging:** one line per request (method, path, status, latency, number of history turns, and `stt=…ms` / `tts=…ms` for voice). The relay never logs what was said, the transcript or the reply. Recordings and reply clips are written to a private temp folder only while they are transcribed and deleted right after.
-- **Secrets stay in the environment.** The API key is read only from `ANTHROPIC_API_KEY` (by the Anthropic SDK). Neither it nor `MUSE_SECRET` is logged or returned in an error, and both are removed from the environment of the speech worker, ffmpeg and whisper.cpp.
+- **Secrets stay in the environment.** The API key is read only from `ANTHROPIC_API_KEY` (by the Anthropic SDK). Neither it nor `PIP_SECRET` is logged or returned in an error, and both are removed from the environment of the speech worker, ffmpeg and whisper.cpp.
 - History comes from the client and is untrusted. The model has no tools, and the system prompt tells it to stay in character even if earlier turns say otherwise.
 
 ## Develop

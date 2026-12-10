@@ -124,7 +124,7 @@ export interface KokoroOptions {
 }
 
 async function renderKokoro(worker: PythonWorker, text: string, voice: string, speed: number, ffmpeg: string, signal?: AbortSignal): Promise<Speech> {
-  const dir = await mkdtemp(join(tmpdir(), "muse-tts-"));
+  const dir = await mkdtemp(join(tmpdir(), "pip-tts-"));
   try {
     const wav = join(dir, "reply.wav");
     const m4a = join(dir, "reply.m4a");

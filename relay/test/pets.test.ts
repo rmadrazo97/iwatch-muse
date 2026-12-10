@@ -51,7 +51,7 @@ test("the shipped catalog has the 8 pets, each with a front still and a 6-view t
 test("GET /pets lists pets without their prompt text; GET /pets/<id>/pack serves one", async () => {
   const pets = await loadPets(petsDir);
   await withServer({ pets, secret: "s" }, async (base) => {
-    const headers = { "X-Muse-Secret": "s" };
+    const headers = { "X-Pip-Secret": "s" };
     assert.equal((await fetch(`${base}/pets`)).status, 401);
     const list = (await (await fetch(`${base}/pets`, { headers })).json()) as { pets: Record<string, unknown>[] };
     assert.equal(list.pets.length, 8);
@@ -79,7 +79,7 @@ test("GET /pets lists pets without their prompt text; GET /pets/<id>/pack serves
 });
 
 test("packs inline the pet's frames; paths can't escape the pet's folder", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "muse-pets-"));
+  const dir = await mkdtemp(join(tmpdir(), "pip-pets-"));
   const states = (frames: string[]) =>
     Object.fromEntries(["idle", "listening", "thinking", "speaking", "error"].map((s) => [s, s === "idle" ? { frameCount: frames.length, fps: 6, frames } : { frameCount: 0, fps: 6, frames: [] }]));
   const pet = (frames: string[]) => ({

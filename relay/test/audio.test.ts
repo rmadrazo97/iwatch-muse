@@ -110,15 +110,15 @@ test("ask-audio allows ~2 MB but not more", async () => {
 test("ask-audio uses the same secret check and rate limit as /ask", async () => {
   await withServer({ transcriber: mockTranscriber(), secret: "s3cret", maxPerMinute: 2 }, async (base) => {
     assert.equal((await postAudio(base, { audio: fakeAudio() })).status, 401);
-    assert.equal((await postAudio(base, { audio: fakeAudio() }, { "X-Muse-Secret": "s3cret" })).status, 200);
+    assert.equal((await postAudio(base, { audio: fakeAudio() }, { "X-Pip-Secret": "s3cret" })).status, 200);
     const ask = await fetch(`${base}/ask`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Muse-Secret": "s3cret" },
+      headers: { "Content-Type": "application/json", "X-Pip-Secret": "s3cret" },
       body: JSON.stringify({ text: "hi" }),
     });
     assert.equal(ask.status, 200);
     // Third request in the minute, across both routes.
-    assert.equal((await postAudio(base, { audio: fakeAudio() }, { "X-Muse-Secret": "s3cret" })).status, 429);
+    assert.equal((await postAudio(base, { audio: fakeAudio() }, { "X-Pip-Secret": "s3cret" })).status, 429);
   });
 });
 
@@ -186,7 +186,7 @@ test("POST /warmup wakes the engine without counting against the limits", async 
   await withServer({ transcriber, secret: "s3cret", maxPerMinute: 1 }, async (base) => {
     assert.equal((await fetch(`${base}/warmup`, { method: "POST" })).status, 401);
     assert.equal(warmed, 0);
-    const headers = { "X-Muse-Secret": "s3cret" };
+    const headers = { "X-Pip-Secret": "s3cret" };
     assert.equal((await fetch(`${base}/warmup`, { method: "POST", headers })).status, 204);
     assert.equal((await fetch(`${base}/warmup`, { method: "POST", headers })).status, 204);
     assert.equal(warmed, 2);

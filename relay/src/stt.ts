@@ -56,7 +56,7 @@ export function audioExtension(contentType: string): string {
 
 /** Writes `audio` to a private temp folder, runs `fn`, and always cleans up. */
 export async function withTempAudio<T>(audio: Uint8Array, contentType: string, fn: (path: string, dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), "muse-stt-"));
+  const dir = await mkdtemp(join(tmpdir(), "pip-stt-"));
   try {
     const path = join(dir, `clip${audioExtension(contentType)}`);
     await writeFile(path, audio, { mode: 0o600 });
