@@ -26,3 +26,19 @@ npm-debug.log*
 relay/models/
 relay/.venv*/
 __pycache__/
+
+# Signing and keys: never commit these
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.cer
+*.pem
+*.key
+*.keychain
+*.keychain-db
+ExportOptions.plist
+
+# Other local files
+.venv/
+*.log
