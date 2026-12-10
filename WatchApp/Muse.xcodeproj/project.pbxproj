@@ -17,6 +17,7 @@
 		7CCE3C7815A8A183C11EB902 /* Pets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D746584D05937F4C25BE8BD /* Pets.swift */; };
 		86274E0C97230CB8D57B6F00 /* MuseSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */; };
 		8696CECD22B0E75E1D198E09 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDAB1149398A4346FAF448A /* SettingsView.swift */; };
+		87B702D5D87A34C69A367DE1 /* PetSpinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F356A7798F6DC83B3A5E90 /* PetSpinView.swift */; };
 		8CBF3DD10834D235C477EA56 /* AssistantModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F97BCF1BDABD832B460D7A /* AssistantModel.swift */; };
 		F4B861FE9955C7AA0E781BFA /* CharacterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 283E9E25EF6870F23A83A5D0 /* CharacterView.swift */; };
 /* End PBXBuildFile section */
@@ -24,6 +25,7 @@
 /* Begin PBXFileReference section */
 		16710B21A208DBEB2144A09C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		283E9E25EF6870F23A83A5D0 /* CharacterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterView.swift; sourceTree = "<group>"; };
+		39F356A7798F6DC83B3A5E90 /* PetSpinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetSpinView.swift; sourceTree = "<group>"; };
 		4B48880ADF1D3E33B76631A7 /* PetPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetPickerView.swift; sourceTree = "<group>"; };
 		4D746584D05937F4C25BE8BD /* Pets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pets.swift; sourceTree = "<group>"; };
 		80F97BCF1BDABD832B460D7A /* AssistantModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantModel.swift; sourceTree = "<group>"; };
@@ -48,6 +50,7 @@
 				E8F06AADF4AA818F541DCE43 /* MuseSettings.swift */,
 				4B48880ADF1D3E33B76631A7 /* PetPickerView.swift */,
 				4D746584D05937F4C25BE8BD /* Pets.swift */,
+				39F356A7798F6DC83B3A5E90 /* PetSpinView.swift */,
 				AC3BD1D8E0CD37B5DEEEBC80 /* Recorder.swift */,
 				9BEAE32FC384218E5022637F /* RelayClient.swift */,
 				9BDAB1149398A4346FAF448A /* SettingsView.swift */,
@@ -175,6 +178,7 @@
 				0E58A15904829B908F24E5F8 /* MuseApp.swift in Sources */,
 				86274E0C97230CB8D57B6F00 /* MuseSettings.swift in Sources */,
 				21C5AF622F182E19541BB55F /* PetPickerView.swift in Sources */,
+				87B702D5D87A34C69A367DE1 /* PetSpinView.swift in Sources */,
 				7CCE3C7815A8A183C11EB902 /* Pets.swift in Sources */,
 				2473C09BEFFB2114C204CEED /* Recorder.swift in Sources */,
 				5AFF529C29F7BAF7A0A0EFCD /* RelayClient.swift in Sources */,

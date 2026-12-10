@@ -33,7 +33,7 @@ async function withServer(opts: Partial<HandlerOptions>, fn: (base: string) => P
   }
 }
 
-test("the shipped catalog has the 8 placeholder pets in the agreed colours", async () => {
+test("the shipped catalog has the 8 pets, each with a front still and a 6-view turntable", async () => {
   const catalog = await loadPets(petsDir);
   assert.equal(catalog.pets.length, 8);
   assert.deepEqual(
@@ -41,7 +41,9 @@ test("the shipped catalog has the 8 placeholder pets in the agreed colours", asy
     ["Pip", "Mochi", "Luna", "Skye", "Sunny", "Coco", "Tide", "Biscuit"],
   );
   for (const pet of catalog.pets) {
-    assert.equal(pet.states.idle.frameCount, 0, "placeholders have no art yet");
+    assert.deepEqual(pet.states.idle.frames, ["front.jpg"]);
+    assert.equal(pet.turntable?.frameCount, 6);
+    assert.equal(pet.thumb, "thumb.jpg");
     assert.ok(pet.personality.length > 10);
   }
 });
@@ -55,11 +57,22 @@ test("GET /pets lists pets without their prompt text; GET /pets/<id>/pack serves
     assert.equal(list.pets.length, 8);
     assert.equal(list.pets[0].id, "pip");
     assert.equal(list.pets[0].personality, undefined);
-    assert.equal(list.pets[0].hasArt, false);
-    const pack = (await (await fetch(`${base}/pets/luna/pack`, { headers })).json()) as { pet: Record<string, unknown>; frames: object };
+    assert.equal(list.pets[0].hasArt, true);
+    assert.equal(list.pets[0].hasThumb, true);
+    const packRes = await fetch(`${base}/pets/luna/pack`, { headers });
+    const packText = await packRes.text();
+    const pack = JSON.parse(packText) as { pet: Record<string, unknown>; frames: Record<string, string> };
     assert.equal(pack.pet.defaultName, "Luna");
     assert.equal(pack.pet.personality, undefined);
-    assert.deepEqual(pack.frames, {});
+    // The front still is shared by every state and the turntable, and sent once.
+    assert.deepEqual(Object.keys(pack.frames).sort(), ["front.jpg", "turn-1.jpg", "turn-2.jpg", "turn-3.jpg", "turn-4.jpg", "turn-5.jpg"]);
+    assert.ok(packText.length < 200_000, `luna's pack is ${packText.length} bytes`);
+    const thumb = await fetch(`${base}/pets/luna/thumb`, { headers });
+    assert.equal(thumb.headers.get("content-type"), "image/jpeg");
+    const jpeg = Buffer.from(await thumb.arrayBuffer());
+    assert.deepEqual([...jpeg.subarray(0, 2)], [0xff, 0xd8]);
+    assert.equal((await fetch(`${base}/pets/luna/thumb`)).status, 401);
+    assert.equal((await fetch(`${base}/pets/nobody/thumb`, { headers })).status, 404);
     assert.equal((await fetch(`${base}/pets/nobody/pack`, { headers })).status, 404);
     assert.equal((await fetch(`${base}/pets/../pets.json`, { headers })).status, 404);
   });
@@ -91,6 +104,18 @@ test("packs inline the pet's frames; paths can't escape the pet's folder", async
   await assert.rejects(loadPets(dir), /bad frame path/);
   await writeFile(join(dir, "pets.json"), JSON.stringify({ formatVersion: 1, pets: [{ ...pet([]), colors: { top: "red" } }] }));
   await assert.rejects(loadPets(dir), /colors\.top/);
+  await writeFile(join(dir, "pets.json"), JSON.stringify({ formatVersion: 1, pets: [{ ...pet([]), turntable: { frameCount: 2, frames: ["idle/00.png"] } }] }));
+  await assert.rejects(loadPets(dir), /turntable/);
+  await writeFile(join(dir, "pets.json"), JSON.stringify({ formatVersion: 1, pets: [{ ...pet([]), thumb: "../pets.json" }] }));
+  await assert.rejects(loadPets(dir), /bad frame path/);
+  // A pet without a thumb answers 404 on /thumb; without art its pack has no frames.
+  await writeFile(join(dir, "pets.json"), JSON.stringify({ formatVersion: 1, pets: [pet([])] }));
+  const bare = await loadPets(dir);
+  await withServer({ pets: bare }, async (base) => {
+    assert.equal((await fetch(`${base}/pets/fluff/thumb`)).status, 404);
+    const pack = (await (await fetch(`${base}/pets/fluff/pack`)).json()) as { frames: object };
+    assert.deepEqual(pack.frames, {});
+  });
 });
 
 test("the pet's name and personality reach the replier, from /ask and /ask-audio", async () => {

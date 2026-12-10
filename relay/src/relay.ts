@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import Anthropic from "@anthropic-ai/sdk";
 import { cleanTranscript, SttFailedError, SttUnavailableError, type Transcriber } from "./stt.ts";
 import { DEVICE_VOICE, pickVoice, type Speech, type Synthesizer } from "./tts.ts";
-import { buildPack, findPet, personaFor, petSummary, type PetCatalog, type Persona } from "./pets.ts";
+import { buildPack, findPet, readThumb, personaFor, petSummary, type PetCatalog, type Persona } from "./pets.ts";
 
 export interface Turn {
   role: "user" | "assistant";
@@ -389,7 +389,7 @@ export function createHandler(opts: HandlerOptions) {
         return;
       }
       const routes: Record<string, string> = { "/ask": "POST", "/ask-audio": "POST", "/warmup": "POST", "/speak": "POST", "/voices": "GET", "/pets": "GET" };
-      const packMatch = /^\/pets\/([a-z0-9-]{1,32})\/pack$/.exec(url.pathname);
+      const packMatch = /^\/pets\/([a-z0-9-]{1,32})\/(pack|thumb)$/.exec(url.pathname);
       const method = packMatch ? "GET" : routes[url.pathname];
       if (!method) throw new HttpError(404, "Not found.");
       if (req.method !== method) throw new HttpError(405, `Use ${method}.`);
@@ -420,7 +420,7 @@ export function createHandler(opts: HandlerOptions) {
         return;
       }
 
-      // The pet catalog and one pet's pack (art cached on the watch).
+      // The pet catalog, one pet's pack (art cached on the watch) and its picker still.
       if (url.pathname === "/pets") {
         respond(200, { formatVersion: opts.pets?.formatVersion ?? 1, pets: (opts.pets?.pets ?? []).map(petSummary) });
         return;
@@ -428,7 +428,15 @@ export function createHandler(opts: HandlerOptions) {
       if (packMatch) {
         const pet = findPet(opts.pets, packMatch[1]);
         if (!pet || !opts.pets) throw new HttpError(404, "No such pet.");
-        respond(200, await buildPack(opts.pets, pet));
+        if (packMatch[2] === "pack") {
+          respond(200, await buildPack(opts.pets, pet));
+          return;
+        }
+        // The picker still, as a plain image (a few KB).
+        const thumb = await readThumb(opts.pets, pet);
+        if (!thumb) throw new HttpError(404, "This pet has no picture yet.");
+        status = 200;
+        res.writeHead(200, { "content-type": thumb.type, "content-length": thumb.bytes.length, "cache-control": "no-cache" }).end(thumb.bytes);
         return;
       }
 

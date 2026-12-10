@@ -18,8 +18,15 @@ struct PetPickerView: View {
     @State private var chosen: Pet?
 
     var body: some View {
+        content
+            .onDisappear { pets.dropThumbs() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let pet = chosen {
-            PetNamingView(pet: pet, onBack: { chosen = nil }, onDone: { name in finish(pet: pet, name: name) })
+            PetNamingView(pet: pet, still: pets.thumbs[pet.id],
+                          onBack: { chosen = nil }, onDone: { name in finish(pet: pet, name: name) })
         } else {
             picker
         }
@@ -28,7 +35,7 @@ struct PetPickerView: View {
     private var picker: some View {
         TabView(selection: $selection) {
             ForEach(Array(pets.catalog.enumerated()), id: \.element.id) { index, pet in
-                PetCard(pet: pet, isCurrent: index == selection)
+                PetCard(pet: pet, still: pets.thumbs[pet.id], isCurrent: index == selection)
                     .contentShape(Rectangle())
                     .onTapGesture { choose(pet) }
                     .tag(index)
@@ -56,6 +63,8 @@ struct PetPickerView: View {
             #endif
         }
         .navigationTitle("Pick a pet")
+        // The pets' stills come from the relay; offline they stay blobs in their colours.
+        .task { await pets.loadThumbs(client: settings.relayClient()) }
     }
 
     #if DEBUG
@@ -95,17 +104,22 @@ struct PetPickerView: View {
     }
 }
 
-/// One page of the picker: the pet in its colours, its name and tagline.
+/// One page of the picker: the pet (its still, or the blob in its colours), its name and tagline.
 private struct PetCard: View {
     let pet: Pet
+    let still: UIImage?
     let isCurrent: Bool
 
     var body: some View {
         VStack(spacing: 2) {
-            // Only the page on screen animates, to spare the Series 3.
+            // Only the page on screen moves, to spare the Series 3.
             Group {
                 if isCurrent {
-                    LiveCharacterView(state: .idle, palette: pet.palette, mouth: MouthClock())
+                    LiveCharacterView(state: .idle, palette: pet.palette,
+                                      animations: still.map { [.idle: FrameAnimation(images: [$0], fps: 1)] } ?? [:],
+                                      mouth: MouthClock())
+                } else if let still = still {
+                    Image(uiImage: still).resizable().scaledToFit()
                 } else {
                     CharacterView(state: .idle, basePalette: pet.palette, time: 1, sinceWord: 9)
                 }
@@ -122,12 +136,14 @@ private struct PetCard: View {
 /// (dictation, scribble or keyboard); the pet's own name is suggested.
 struct PetNamingView: View {
     let pet: Pet
+    var still: UIImage?
     var onBack: () -> Void
     var onDone: (String) -> Void
     @State private var name: String
 
-    init(pet: Pet, onBack: @escaping () -> Void, onDone: @escaping (String) -> Void) {
+    init(pet: Pet, still: UIImage?, onBack: @escaping () -> Void, onDone: @escaping (String) -> Void) {
         self.pet = pet
+        self.still = still
         self.onBack = onBack
         self.onDone = onDone
         _name = State(initialValue: pet.defaultName)
@@ -136,8 +152,14 @@ struct PetNamingView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                CharacterView(state: .speaking, basePalette: pet.palette, time: 1, sinceWord: 0.05)
-                    .frame(height: WKInterfaceDevice.current().screenBounds.height * 0.3)
+                Group {
+                    if let still = still {
+                        Image(uiImage: still).resizable().scaledToFit()
+                    } else {
+                        CharacterView(state: .speaking, basePalette: pet.palette, time: 1, sinceWord: 0.05)
+                    }
+                }
+                .frame(height: WKInterfaceDevice.current().screenBounds.height * 0.3)
                 Text("Name your pet").font(.headline)
                 TextField(pet.defaultName, text: $name)
                 Button("Done") { onDone(name) }

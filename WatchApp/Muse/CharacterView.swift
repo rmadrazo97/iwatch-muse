@@ -385,7 +385,8 @@ struct LiveCharacterView: View {
     @State private var isVisible = true
 
     private var frameInterval: Double {
-        if let frames = animations[state], !frames.images.isEmpty { return 1.0 / frames.fps }
+        // Pet art moves with the bob below as well as its frames; 15 fps keeps the bob smooth.
+        if let frames = animations[state], !frames.images.isEmpty { return 1.0 / max(frames.fps, 15) }
         return state == .speaking || state == .listening ? 1.0 / 20.0 : 1.0 / 10.0
     }
 
@@ -395,11 +396,17 @@ struct LiveCharacterView: View {
             let now = context.date
             let time = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
             if let frames = animations[state], !frames.images.isEmpty {
-                // Pet art: loop the state's frames at the manifest's frame rate.
+                // Pet art: loop the state's frames at the manifest's frame rate,
+                // with a light scale and bob per state (no faked frames).
                 let index = Int(time * frames.fps) % frames.images.count
+                let motion = PetMotion(state: state, time: time, sinceWord: now.timeIntervalSince(mouth.lastWordAt))
                 Image(uiImage: frames.images[index])
                     .resizable()
                     .scaledToFit()
+                    .scaleEffect(x: motion.scaleX, y: motion.scaleY, anchor: .bottom)
+                    .rotationEffect(.degrees(motion.tilt), anchor: .bottom)
+                    .offset(y: motion.lift)
+                    .opacity(state == .error ? 0.75 : 1)
             } else {
                 CharacterView(state: state,
                               basePalette: palette,
@@ -410,6 +417,45 @@ struct LiveCharacterView: View {
         }
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
+    }
+}
+
+/// The light movement given to a pet's still: a slow breathing bob when idle,
+/// perking up when listening, a sway when thinking, a squash on each spoken
+/// word and a droop on errors. Real breathing, blinking and talking frames come
+/// later from the art pipeline.
+struct PetMotion {
+    var scaleX: CGFloat = 1
+    var scaleY: CGFloat = 1
+    var tilt: Double = 0
+    var lift: CGFloat = 0
+
+    init(state: CharacterState, time: Double, sinceWord: Double) {
+        let breath = sin(time * 2 * .pi / 3.2)  // one breath every 3.2 s
+        switch state {
+        case .idle:
+            scaleY = 1 + 0.025 * breath
+            scaleX = 1 - 0.012 * breath
+            lift = -2 * CGFloat(max(0, breath))
+        case .listening:
+            let perk = sin(time * 2 * .pi / 1.2)
+            scaleY = 1.04 + 0.015 * perk
+            scaleX = 1.0
+            lift = -3
+        case .thinking:
+            tilt = 4 * sin(time * 2 * .pi / 2.4)
+            scaleY = 1 + 0.01 * breath
+        case .speaking:
+            // Squash right after each word, settling back within ~0.25 s.
+            let beat = max(0, 1 - sinceWord / 0.25)
+            scaleY = 1 + 0.045 * beat
+            scaleX = 1 - 0.02 * beat
+            lift = -3 * CGFloat(beat)
+        case .error:
+            scaleY = 0.96
+            scaleX = 1.02
+            tilt = -3
+        }
     }
 }
 

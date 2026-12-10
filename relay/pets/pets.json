@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "_comment": "iwatch-muse pet manifest. Original placeholder pets: until real art arrives each state has no frames and the watch draws its SwiftUI blob in these colors. Frames go in relay/pets/<id>/<state>/NN.png and are listed under states.<state>.frames.",
+  "_comment": "iwatch-muse pet manifest (format in relay/README.md). Art is cut from the Gemini concept turnarounds in docs/concepts by scripts/make_pet_art.py: every state shows the front still for now (the watch adds a light bob), and the turntable is scrubbed with the Digital Crown. States with no frames fall back to the SwiftUI blob in these colours.",
   "pets": [
     {
       "id": "pip",
@@ -15,33 +15,55 @@
         "ink": "#142933",
         "glow": "#8CFFE6"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -57,33 +79,55 @@
         "ink": "#381A14",
         "glow": "#FFCC8C"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -99,33 +143,55 @@
         "ink": "#1F143D",
         "glow": "#CCB3FF"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -141,33 +207,55 @@
         "ink": "#0F2440",
         "glow": "#A6DBFF"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -183,33 +271,55 @@
         "ink": "#3A2A0A",
         "glow": "#FFF0B0"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -225,33 +335,55 @@
         "ink": "#3A0F18",
         "glow": "#FFB3BD"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -267,33 +399,55 @@
         "ink": "#06201F",
         "glow": "#7FE0D8"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     },
     {
@@ -309,33 +463,55 @@
         "ink": "#3B2E22",
         "glow": "#FFF3D6"
       },
-      "packVersion": 1,
+      "packVersion": 2,
       "states": {
         "idle": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "listening": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "thinking": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "speaking": {
-          "frameCount": 0,
-          "fps": 8,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         },
         "error": {
-          "frameCount": 0,
-          "fps": 6,
-          "frames": []
+          "frameCount": 1,
+          "fps": 1,
+          "frames": [
+            "front.jpg"
+          ]
         }
+      },
+      "thumb": "thumb.jpg",
+      "turntable": {
+        "frameCount": 6,
+        "frames": [
+          "front.jpg",
+          "turn-1.jpg",
+          "turn-2.jpg",
+          "turn-3.jpg",
+          "turn-4.jpg",
+          "turn-5.jpg"
+        ]
       }
     }
   ]

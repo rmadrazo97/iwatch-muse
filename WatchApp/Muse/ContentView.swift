@@ -7,6 +7,8 @@ struct ContentView: View {
     @EnvironmentObject private var assistant: AssistantModel
     @EnvironmentObject private var pets: PetStore
     @State private var typed = ""
+    @State private var showsSpin = false
+    @State private var spinStart = 0
     @Environment(\.scenePhase) private var scenePhase
 
     private let batteryTimer = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
@@ -54,6 +56,16 @@ struct ContentView: View {
                     }
                     .padding(.top, 4)
 
+                // The crown scrolls this screen, so spinning the pet with the
+                // crown happens on its own screen.
+                if !pets.turntable.isEmpty {
+                    NavigationLink(destination: PetSpinView(name: settings.displayName, frames: pets.turntable,
+                                                            startFrame: spinStart),
+                                   isActive: $showsSpin) {
+                        Label("Spin \(settings.displayName)", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+
                 NavigationLink(destination: SettingsView()) {
                     Label("Settings", systemImage: "gearshape")
                 }
@@ -62,7 +74,17 @@ struct ContentView: View {
         .navigationTitle(settings.displayName)
         .onAppear { assistant.startBatteryMonitoring() }
         // Refresh the pet catalog and, if needed, the chosen pet's art pack.
-        .task { await pets.refresh(client: settings.relayClient(), chosen: settings.petID) }
+        .task {
+            await pets.refresh(client: settings.relayClient(), chosen: settings.petID)
+            #if DEBUG
+            // Debug-only: `-demoSpin 2` opens the spin screen on that view (simctl can't turn the crown).
+            let args = UserDefaults.standard
+            if args.object(forKey: "demoSpin") != nil, !pets.turntable.isEmpty {
+                spinStart = args.integer(forKey: "demoSpin")
+                showsSpin = true
+            }
+            #endif
+        }
         .onReceive(batteryTimer) { _ in assistant.refreshBattery() }
         .onChange(of: scenePhase) { phase in
             if phase != .active { assistant.sceneBecameInactive() }

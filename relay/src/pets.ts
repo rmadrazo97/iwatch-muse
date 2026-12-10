@@ -1,6 +1,6 @@
 // Pets: the characters a user can pick on the watch. The catalog lives in
 // pets/pets.json (the manifest format is documented in relay/README.md) and
-// any art in pets/<id>/<state>/NN.png. The watch keeps only the chosen pet's
+// its art in pets/<id>/ (JPEG or PNG). The watch keeps only the chosen pet's
 // pack, so the Series 3 never stores art it doesn't show.
 
 import { readFile } from "node:fs/promises";
@@ -38,6 +38,10 @@ export interface PetManifest {
   colors: PetColors;
   packVersion: number;
   states: Record<PetState, FrameSet>;
+  /** Small front still for the picker (GET /pets/<id>/thumb). */
+  thumb?: string;
+  /** Views around the pet (front, then turning right) that the Digital Crown scrubs. */
+  turntable?: { frameCount: number; frames: string[] };
 }
 
 export interface PetCatalog {
@@ -53,7 +57,7 @@ export interface Persona {
   personality: string;
 }
 
-/** Largest pack served to the watch; art should be small, few-frame PNGs. */
+/** Largest pack served to the watch; art should be small, few-frame JPEGs or PNGs. */
 export const MAX_PACK_BYTES = 1.5 * 1024 * 1024;
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -79,12 +83,20 @@ export async function loadPets(dir: string): Promise<PetCatalog> {
       }
       for (const frame of set.frames) safeArtPath(dir, pet.id, frame);
     }
+    if (pet.turntable !== undefined) {
+      const t = pet.turntable;
+      if (!Array.isArray(t?.frames) || t.frameCount !== t.frames.length) {
+        throw new Error(`${where}: turntable needs frames[] and frameCount = frames.length`);
+      }
+      for (const frame of t.frames) safeArtPath(dir, pet.id, frame);
+    }
+    if (pet.thumb !== undefined) safeArtPath(dir, pet.id, pet.thumb);
   }
   return { formatVersion: 1, pets: raw.pets as PetManifest[], dir };
 }
 
 /** Resolves an art path inside pets/<id>/, refusing anything that escapes it. */
-function safeArtPath(dir: string, id: string, frame: string): string {
+export function safeArtPath(dir: string, id: string, frame: string): string {
   const base = join(dir, id) + sep;
   const full = normalize(join(base, frame));
   if (!full.startsWith(base) || !/\.(png|jpg|jpeg)$/i.test(frame)) throw new Error(`pets.json: bad frame path "${frame}" for ${id}`);
@@ -97,7 +109,7 @@ export function findPet(catalog: PetCatalog | undefined, id: unknown): PetManife
 
 /** What GET /pets shows for each pet: enough for the picker, no art. */
 export function petSummary(pet: PetManifest) {
-  const hasArt = PET_STATES.some((s) => pet.states[s].frameCount > 0);
+  const hasArt = PET_STATES.some((s) => pet.states[s].frameCount > 0) || (pet.turntable?.frameCount ?? 0) > 0;
   return {
     id: pet.id,
     defaultName: pet.defaultName,
@@ -106,27 +118,35 @@ export function petSummary(pet: PetManifest) {
     colors: pet.colors,
     packVersion: pet.packVersion,
     hasArt,
+    hasThumb: pet.thumb !== undefined,
   };
 }
 
 /**
  * GET /pets/<id>/pack: the pet's manifest plus its frames inlined as base64,
- * keyed by their manifest path. Placeholder pets have no frames, so their
- * pack is a few hundred bytes.
+ * keyed by their manifest path (a frame used by several states, or by the
+ * turntable, is sent once). A pet without art gets a pack of a few hundred bytes.
  */
 export async function buildPack(catalog: PetCatalog, pet: PetManifest) {
   const frames: Record<string, string> = {};
   let total = 0;
-  for (const state of PET_STATES) {
-    for (const frame of pet.states[state].frames) {
-      const bytes = await readFile(safeArtPath(catalog.dir, pet.id, frame));
-      total += bytes.length;
-      if (total > MAX_PACK_BYTES) throw new Error(`pack for ${pet.id} is over ${MAX_PACK_BYTES} bytes`);
-      frames[frame] = bytes.toString("base64");
-    }
+  const paths = [...PET_STATES.flatMap((s) => pet.states[s].frames), ...(pet.turntable?.frames ?? [])];
+  for (const frame of paths) {
+    if (Object.hasOwn(frames, frame)) continue;
+    const bytes = await readFile(safeArtPath(catalog.dir, pet.id, frame));
+    total += bytes.length;
+    if (total > MAX_PACK_BYTES) throw new Error(`pack for ${pet.id} is over ${MAX_PACK_BYTES} bytes`);
+    frames[frame] = bytes.toString("base64");
   }
   const { personality: _personality, ...manifest } = pet; // the prompt text stays on the relay
   return { formatVersion: catalog.formatVersion, pet: manifest, frames };
+}
+
+/** GET /pets/<id>/thumb: the picker still as raw image bytes, or undefined if the pet has none. */
+export async function readThumb(catalog: PetCatalog, pet: PetManifest): Promise<{ bytes: Buffer; type: string } | undefined> {
+  if (!pet.thumb) return undefined;
+  const bytes = await readFile(safeArtPath(catalog.dir, pet.id, pet.thumb));
+  return { bytes, type: /\.png$/i.test(pet.thumb) ? "image/png" : "image/jpeg" };
 }
 
 /** The name the user gave their pet, made safe to put in a prompt. */

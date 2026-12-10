@@ -174,6 +174,16 @@ struct RelayClient {
         return data
     }
 
+    /// `GET {relayURL}/pets/<id>/thumb`: the picker still (a small JPEG).
+    func petThumb(id: String) async throws -> Data {
+        var request = try makeRequest(path: "/pets/\(id)/thumb")
+        request.httpMethod = "GET"
+        request.timeoutInterval = 10
+        let (data, response) = try await session.data(for: request)
+        try check(response, error: nil)
+        return data
+    }
+
     private func makeRequest(path: String) throws -> URLRequest {
         let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))

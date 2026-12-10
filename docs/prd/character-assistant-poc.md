@@ -208,3 +208,20 @@ Owner decision: iwatch-muse ships 8 original furry pets. The concept art was mad
   - The frame path was checked in the simulator with a temporary 4-frame test pack.
 - **Personality:** the watch sends `pet` and `name`, and the relay adds the catalog's personality and the cleaned name to Claude's system prompt. In the simulator, Coco named "Sparky" answered "I'm Sparky! I love telling riddles, playing little word games, and teasing you just a bit."
 - **Voice:** each pet has its own Kokoro voice unless the user picks one.
+
+## 22. Follow-up: first real pet art
+
+Owner decision: the Gemini concepts are approved. They are AI-generated original concepts, kept in `docs/concepts/` (about 20 MB) with a README.
+
+- **Cutting:** `scripts/make_pet_art.py` splits each turnaround into its four views by column brightness. It crops every view to one square per pet, so the size doesn't jump while spinning, blacks out neighboring views and crushes near-black to pure black. It writes 256 px JPEGs plus a 160 px thumbnail.
+- **Turntable:** six views: front, three-quarter, side, back, then the side and three-quarter mirrored for the far side. Seven pets' source views turn to the viewer's right. Luna's turn left, so they are mirrored first and every pet turns the same way.
+- **Manifest:** every state uses `front.jpg` for now. Optional `thumb` and `turntable` fields were added, and `packVersion` went to 2. Old watches ignore the new fields.
+- **Relay:** packs send each file once (about 60–75 KB per pet). `GET /pets/<id>/thumb` serves the picker still, and `GET /pets` adds `hasThumb`.
+- **Watch:**
+  - The picker loads the thumbnails (about 5 KB each) only while it is open.
+  - Every state shows the still with a light scale and bob. No frames are faked.
+  - "Spin <name>" opens a screen where the Digital Crown scrubs the turntable, with one haptic detent per view (dragging sideways works too).
+  - The main screen keeps the crown for scrolling the reply, which is why the spin is on its own screen.
+  - Decoded art is about 1.5 MB. In the simulator the app's footprint was 22 MB with the spin screen open.
+- **Fallback:** the SwiftUI blob stays the offline fallback (no pack yet, or no relay in the picker).
+- **Later:** breathing, blinking and talking frames from AI video or 3D, as per-state frame sets in the same format.

@@ -19,8 +19,13 @@ struct Pet: Codable, Identifiable, Hashable {
     let voice: String
     let colors: PetColors
     let packVersion: Int
+    /// From `GET /pets`: the relay has a picker still for this pet.
+    var hasThumb: Bool? = nil
+    /// From the bundled manifest: the still's path (only its presence matters here).
+    var thumb: String? = nil
 
     var palette: Palette { Palette(colors: colors) }
+    var showsThumb: Bool { hasThumb ?? (thumb != nil) }
 
     /// Used if the catalog can't be read at all.
     static let fallback = Pet(id: "pip", defaultName: "Pip", tagline: "Cheerful and curious", voice: "af_heart",
@@ -36,10 +41,17 @@ struct PetPack: Codable {
         let frames: [String]
     }
 
+    struct Turntable: Codable {
+        let frameCount: Int
+        let frames: [String]
+    }
+
     struct Manifest: Codable {
         let id: String
         let packVersion: Int
         let states: [String: FrameSet]
+        /// Views around the pet, front first, turning right. Older packs have none.
+        let turntable: Turntable?
     }
 
     let formatVersion: Int
@@ -64,6 +76,10 @@ final class PetStore: ObservableObject {
     @Published private(set) var catalog: [Pet]
     /// Frames of the chosen pet by state, when its pack has art.
     @Published private(set) var animations: [CharacterState: FrameAnimation] = [:]
+    /// The chosen pet's turntable (front, then turning right), scrubbed with the Digital Crown.
+    @Published private(set) var turntable: [UIImage] = []
+    /// Picker stills by pet id. Only held while the picker is open (about 100 KB each decoded).
+    @Published private(set) var thumbs: [String: UIImage] = [:]
     private var cachedPackID: String?
     private var cachedPackVersion: Int?
 
@@ -93,6 +109,23 @@ final class PetStore: ObservableObject {
         }
     }
 
+    /// Fetches the picker stills the relay has, a few KB each. Without the relay
+    /// the picker keeps drawing each pet as the blob in its colours.
+    func loadThumbs(client: RelayClient) async {
+        if let pets = try? await client.pets(), !pets.isEmpty {
+            catalog = pets
+        }
+        for pet in catalog where pet.showsThumb && thumbs[pet.id] == nil {
+            guard let data = try? await client.petThumb(id: pet.id), let image = UIImage(data: data) else { continue }
+            thumbs[pet.id] = image
+        }
+    }
+
+    /// Frees the picker stills when the picker closes.
+    func dropThumbs() {
+        thumbs = [:]
+    }
+
     /// Downloads one pet's pack and replaces the cached one (only one pet is kept).
     func download(petID: String, client: RelayClient) async {
         guard let data = try? await client.petPack(id: petID),
@@ -117,22 +150,31 @@ final class PetStore: ObservableObject {
         cachedPackID = nil
         cachedPackVersion = nil
         animations = [:]
+        turntable = []
     }
 
     private func apply(_ pack: PetPack) {
+        // Decode each file once: the front still is shared by every state and the turntable.
+        var images: [String: UIImage] = [:]
+        func image(_ path: String) -> UIImage? {
+            if let cached = images[path] { return cached }
+            let decoded = pack.frames[path].flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
+            images[path] = decoded
+            return decoded
+        }
         var decoded: [CharacterState: FrameAnimation] = [:]
         for (name, set) in pack.pet.states {
             guard let state = CharacterState(rawValue: name), !set.frames.isEmpty else { continue }
-            let images = set.frames.compactMap { path in
-                pack.frames[path].flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
-            }
-            if images.count == set.frames.count {
-                decoded[state] = FrameAnimation(images: images, fps: max(1, min(30, set.fps)))
+            let frames = set.frames.compactMap(image)
+            if frames.count == set.frames.count {
+                decoded[state] = FrameAnimation(images: frames, fps: max(1, min(30, set.fps)))
             }
         }
+        let turn = (pack.pet.turntable?.frames ?? []).compactMap(image)
         cachedPackID = pack.pet.id
         cachedPackVersion = pack.pet.packVersion
         animations = decoded
+        turntable = turn.count == pack.pet.turntable?.frames.count ? turn : []
     }
 
     private static func bundledCatalog() -> [Pet] {

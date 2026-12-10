@@ -100,16 +100,22 @@ The watch's pets live in [`pets/pets.json`](pets/pets.json). It is bundled into 
   "personality": "playful and a bit cheeky; ...", // goes into Claude's system prompt (never sent to the watch)
   "voice": "am_puck",              // relay voice used unless the user picks another
   "colors": { "top": "#FFC2C7", "bottom": "#F26B7A", "cheek": "#E63E6D", "ink": "#3A0F18", "glow": "#FFB3BD" },
-  "packVersion": 1,                // bump when the art changes; the watch re-downloads
+  "packVersion": 2,                // bump when the art changes; the watch re-downloads
   "states": {                      // idle, listening, thinking, speaking, error
-    "idle": { "frameCount": 4, "fps": 6, "frames": ["idle/00.png", "idle/01.png", "idle/02.png", "idle/03.png"] }
+    "idle": { "frameCount": 1, "fps": 1, "frames": ["front.jpg"] }
+  },
+  "thumb": "thumb.jpg",            // optional: picker still (GET /pets/<id>/thumb)
+  "turntable": {                   // optional: views the Digital Crown scrubs, front first, turning right
+    "frameCount": 6,
+    "frames": ["front.jpg", "turn-1.jpg", "turn-2.jpg", "turn-3.jpg", "turn-4.jpg", "turn-5.jpg"]
   }
 }
 ```
 
-- **Art:** frames live in `pets/<id>/<state>/NN.png`; paths can't leave the pet's folder.
-- **Placeholders:** the 8 placeholder pets have `frameCount: 0` everywhere, so the watch draws its SwiftUI blob in the pet's `colors`.
-- **Packs:** `GET /pets/<id>/pack` returns `{ formatVersion, pet, frames: { "idle/00.png": "<base64>" } }`, capped at 1.5 MB. Keep frames small (e.g. 120×120 PNG, a few per state) for the Series 3.
+- **Art:** files live in `pets/<id>/` (PNG or JPEG); paths can't leave the pet's folder. The current art is made by [`scripts/make_pet_art.py`](../scripts/make_pet_art.py) from the concepts in [`docs/concepts`](../docs/concepts/README.md): every state shows `front.jpg` (the watch adds a light bob) and `turn-1..5.jpg` complete the turntable.
+- **No art:** a state with `frameCount: 0` makes the watch draw its SwiftUI blob in the pet's `colors`.
+- **Packs:** `GET /pets/<id>/pack` returns `{ formatVersion, pet, frames: { "front.jpg": "<base64>", ... } }`, with each file once even if several states use it, capped at 1.5 MB. Keep art small for the Series 3: the current packs are 256 px JPEGs, about 60–75 KB per pet.
+- **Thumbnails:** `GET /pets/<id>/thumb` returns the `thumb` image itself (`image/jpeg` or `image/png`), or 404 if the pet has none.
 - **Caching:** the watch caches only the chosen pet's pack and re-downloads it when `packVersion` changes.
 - **Validation:** the relay checks the file at start and refuses to run with a clear message if it's malformed (`PETS_DIR` points elsewhere).
 - **Personas:** `/ask` and `/ask-audio` take optional `pet` (id) and `name` fields. The relay adds the pet's personality and the user's name for it to the system prompt. The name is cleaned to letters, digits and spaces (20 characters).
@@ -144,7 +150,7 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 
 `GET /voices` → `{ "engine": "kokoro", "defaultVoice": "af_heart", "voices": [ { "id": "af_heart", "name": "Heart (warm)" }, … ] }`
 
-`GET /pets` → `{ "formatVersion": 1, "pets": [ { "id", "defaultName", "tagline", "voice", "colors", "packVersion", "hasArt" } ] }`, and `GET /pets/<id>/pack` → that pet's art pack. Both need the shared secret but don't count against the rate limits.
+`GET /pets` → `{ "formatVersion": 1, "pets": [ { "id", "defaultName", "tagline", "voice", "colors", "packVersion", "hasArt", "hasThumb" } ] }`, `GET /pets/<id>/pack` → that pet's art pack, and `GET /pets/<id>/thumb` → its picker still. All need the shared secret but don't count against the rate limits.
 
 `POST /speak` with `{ "text": "...", "voice": "..." }` → `{ "audio": "…", "audioType": "audio/mp4" }`: a voice preview for Settings (text capped at 200 characters; counts against the rate limits).
 

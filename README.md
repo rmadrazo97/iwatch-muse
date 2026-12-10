@@ -45,19 +45,24 @@ On first launch you pick one of **8 original pets** (swipe, or turn the Digital 
 | Tide | deep teal | calm and wise | Michael |
 | Biscuit | cream | sleepy snuggler | George |
 
-| pick a pet | name it | it talks like itself |
-|---|---|---|
-| ![picker](docs/screenshots/pet-picker.png) | ![naming](docs/screenshots/pet-naming.png) | ![reply](docs/screenshots/pet-reply.png) |
+| pick a pet | name it | home | it talks like itself |
+|---|---|---|---|
+| ![picker](docs/screenshots/pet-picker.png) | ![naming](docs/screenshots/pet-naming.png) | ![home](docs/screenshots/pet-main.png) | ![reply](docs/screenshots/pet-reply.png) |
+
+**Spin your pet** with the Digital Crown (or drag sideways), from "Spin <name>" under the character:
+
+![Luna's turntable: front, three-quarter, side, back, other side, other three-quarter](docs/screenshots/pet-spin.png)
 
 - **Personality:** each pet has one, and the relay puts it into Claude's system prompt together with the name you chose, so each pet talks like itself.
 - **Voice:** each pet has its own relay voice, unless you pick another in Settings.
-- **Art:** the final art for the furry pets (per-state frame sets) comes later. Until then every pet is the placeholder blob below in its own colours.
+- **Art:** each pet has a front still and a six-view turntable, cut from AI-generated (Gemini) original concepts in [`docs/concepts`](docs/concepts/README.md) by [`scripts/make_pet_art.py`](scripts/make_pet_art.py). For now every state shows the front still with a light scale and bob (breathing when idle, perking up when listening, a sway when thinking, a squash on each spoken word, a droop on errors). Real breathing, blinking and talking frames come later from AI video or 3D.
+- **Sizes:** stills are 256 px JPEGs on pure black, about 10 KB each; a pet's pack is about 60–75 KB (about 1.5 MB once decoded), and the picker loads 160 px thumbnails of about 5 KB, only while it is open.
 - **Manifest:** the pets are described in [`relay/pets/pets.json`](relay/pets/pets.json) (format in the [relay README](relay/README.md#pets)).
-- **Keeping the watch light:** the watch stores only the chosen pet's art pack, downloaded from the relay and cached. With no pack, or offline, it draws the SwiftUI blob.
+- **Keeping the watch light:** the watch stores only the chosen pet's art pack, downloaded from the relay and cached. With no pack, or offline, it draws the SwiftUI blob below in the pet's colours.
 
 ### The character
 
-An original design: a soft jelly blob with a round face, drawn only with SwiftUI shapes (no image assets). It's the placeholder for every pet, in that pet's colours (Pip is the mint one).
+An original design: a soft jelly blob with a round face, drawn only with SwiftUI shapes (no image assets). It's the offline fallback for every pet, in that pet's colours (Pip is the mint one): it shows until the pet's pack has been downloaded, and in the picker when the relay can't be reached.
 
 | State | What it does |
 |---|---|
@@ -146,6 +151,7 @@ Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simct
 | `-autoListen YES` | Debug builds only: act as if the character was tapped at launch (starts recording) |
 | `-autoDictate YES` | Debug builds only: act as if the character was long-pressed at launch (system input sheet) |
 | `-demoPetPage 4`, `-demoChoosePet coco`, `-demoPetName "Sparky"` | Debug builds only: drive the first-run pet picker without taps |
+| `-demoSpin 2` | Debug builds only: open the spin screen on that turntable view (simctl can't turn the crown) |
 | `-forceTextFieldFallback YES` | Debug builds only: behave as if the dictation sheet can't be presented, to test the text-field fallback |
 
 ## Running the relay
