@@ -1,38 +1,48 @@
 # iwatch-muse
 
-An open-source AI voice assistant for old Apple Watches, starting with the **Series 3** (watchOS 8).
+**A little AI pet for the Apple Watch in your drawer.**
 
-The character *is* the interface. A small animated blob lives on your watch face. You tap it and talk, and it listens, thinks and answers out loud. The watch stays a thin client: it records your voice, sends it to a small relay server you run (which turns it into text locally and asks Claude), and speaks the reply. All the intelligence lives on the relay, so the watch never needs updating.
+iwatch-muse turns an old, unused Apple Watch into a tiny talking companion. You pick a pet, give it a name, tap it and talk. It listens, thinks and answers out loud in its own voice. It starts with the **Apple Watch Series 3 on watchOS 8**, a watch that no current AI app supports.
 
-> Status: **proof of concept.** It builds and runs in the watchOS simulator. A real Series 3 build needs Xcode 26.x (see [Building](#building-the-watch-app)).
+It's an original take on the "AI pet charm" idea (in the spirit of the Muse Charm). **iwatch-muse is an independent hobby project. It is not affiliated with, endorsed by or connected to Meta, Muse or any of their products in any way**, and it doesn't use any of their SDKs, services or accounts. The pets are original characters. "Muse" is a working name that will change (see [Roadmap](#roadmap)).
 
-| idle | listening | thinking | speaking | error |
-|---|---|---|---|---|
-| ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
+> **Status: proof of concept.** The app runs in the watchOS simulator. A real Series 3 build compiles with Xcode 26.6 (`armv7k`, `arm64_32`), but signing and installing on a watch haven't been done yet.
 
-| tap and talk → spoken question answered | long press → system input sheet | a live reply from the relay | no dictation sheet → text field |
+| pick a pet | name it | home | it talks like itself |
 |---|---|---|---|
-| ![voice reply](docs/screenshots/voice-reply.png) | ![input sheet](docs/screenshots/input-sheet.png) | ![reply](docs/screenshots/reply.png) | ![fallback](docs/screenshots/text-field-fallback.png) |
+| ![Pet picker](docs/screenshots/pet-picker.png) | ![Naming a pet](docs/screenshots/pet-naming.png) | ![Luna on the home screen](docs/screenshots/pet-main.png) | ![Luna answering a question](docs/screenshots/pet-reply.png) |
 
-Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40mm).
+**Spin your pet** with the Digital Crown:
 
-iwatch-muse is a standalone project. It doesn't use or connect to any other company's assistant, gadget SDK or account. The only backend is the relay in this repo, which calls the Claude API.
+![Luna's turntable: front, three-quarter, side, back, other side, other three-quarter](docs/screenshots/pet-spin.png)
 
-## Why
+Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40 mm).
 
-Apple Watch Series 3 is stuck on watchOS 8 and no current AI app supports it. This project gives old watches a second life as a personal AI pendant, installed directly from Xcode (no App Store).
+## Contents
 
-## What's in the POC
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
+- [Quick start (simulator)](#quick-start-simulator)
+- [Building for a real Series 3](#building-for-a-real-series-3)
+- [Running the relay](#running-the-relay)
+- [Configuration](#configuration)
+- [Costs and privacy](#costs-and-privacy)
+- [Credits and third-party licenses](#credits-and-third-party-licenses)
+- [Roadmap](#roadmap)
+- [Security](#security)
+- [License](#license)
 
-```
-WatchApp/   watch-only SwiftUI app (XcodeGen project.yml + generated Muse.xcodeproj)
-relay/      tiny Node/TypeScript server: POST /ask -> Claude -> { reply }
-docs/       screenshots
-```
+## Features
 
-### Pets
-
-On first launch you pick one of **8 original pets** (swipe, or turn the Digital Crown) and give it a name. The field opens dictation, scribble or the keyboard, and the pet's own name is suggested. You can rename it or change pets in Settings.
+- **8 original pets.** On first launch you swipe (or turn the Crown) through the picker, choose one and name it with dictation, scribble or the keyboard. You can rename it or switch pets later in Settings.
+- **Push-to-talk voice.** Tap the pet and talk. The watch records a small audio clip and sends it to the relay on your Mac, which transcribes it locally with **NVIDIA Parakeet** (or whisper.cpp).
+- **Claude replies.** The relay asks Claude for a short, spoken-style answer, in the voice and personality of your pet and using the name you gave it.
+- **A natural voice.** The relay speaks the reply with **Kokoro**, a small local text-to-speech model, and the watch plays it while the pet's mouth follows along. Each pet has its own voice. If there's no clip (other languages, or no voice set up), the watch uses its built-in voice.
+- **Crown spin.** Turn the Digital Crown to spin your pet around on a six-view turntable.
+- **Typing fallback.** Long-press the pet for the system dictation/scribble sheet, or use the text field.
+- **Built for watchOS 8.** Only APIs that exist on watchOS 8 are used, and the animation is capped at 20 fps for the Series 3.
+- **Works offline-ish.** Without the relay, each pet falls back to a SwiftUI-drawn jelly blob in its colours, and the watch tells you it can't reach the relay.
 
 | Pet | Colour | Personality | Voice |
 |---|---|---|---|
@@ -45,92 +55,59 @@ On first launch you pick one of **8 original pets** (swipe, or turn the Digital 
 | Tide | deep teal | calm and wise | Michael |
 | Biscuit | cream | sleepy snuggler | George |
 
-| pick a pet | name it | home | it talks like itself |
-|---|---|---|---|
-| ![picker](docs/screenshots/pet-picker.png) | ![naming](docs/screenshots/pet-naming.png) | ![home](docs/screenshots/pet-main.png) | ![reply](docs/screenshots/pet-reply.png) |
+The offline blob and its states:
 
-**Spin your pet** with the Digital Crown (or drag sideways), from "Spin <name>" under the character:
+| idle | listening | thinking | speaking | error |
+|---|---|---|---|---|
+| ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
 
-![Luna's turntable: front, three-quarter, side, back, other side, other three-quarter](docs/screenshots/pet-spin.png)
+## How it works
 
-- **Personality:** each pet has one, and the relay puts it into Claude's system prompt together with the name you chose, so each pet talks like itself.
-- **Voice:** each pet has its own relay voice, unless you pick another in Settings.
-- **Art:** each pet has a front still and a six-view turntable, cut from AI-generated (Gemini) original concepts in [`docs/concepts`](docs/concepts/README.md) by [`scripts/make_pet_art.py`](scripts/make_pet_art.py). For now every state shows the front still with a light scale and bob (breathing when idle, perking up when listening, a sway when thinking, a squash on each spoken word, a droop on errors). Real breathing, blinking and talking frames come later from AI video or 3D.
-- **Sizes:** stills are 256 px JPEGs on pure black, about 10 KB each; a pet's pack is about 60–75 KB (about 1.5 MB once decoded), and the picker loads 160 px thumbnails of about 5 KB, only while it is open.
-- **Manifest:** the pets are described in [`relay/pets/pets.json`](relay/pets/pets.json) (format in the [relay README](relay/README.md#pets)).
-- **Keeping the watch light:** the watch stores only the chosen pet's art pack, downloaded from the relay and cached. With no pack, or offline, it draws the SwiftUI blob below in the pet's colours.
+```
+ Apple Watch (watchOS 8)                Your Mac (Apple Silicon)                  Anthropic
+┌──────────────────────┐   Wi-Fi    ┌──────────────────────────────┐   HTTPS   ┌───────────┐
+│ SwiftUI app          │  HTTP/JSON │ relay (Node 24, TypeScript)  │   text    │ Claude    │
+│  - records your voice├───────────►│  - Parakeet: audio → text    ├──────────►│ API       │
+│  - plays the reply   │◄───────────┤  - Kokoro: reply → voice     │◄──────────┤           │
+│  - pet art cache     │ reply+audio│  - serves the pet art packs  │   reply   └───────────┘
+└──────────────────────┘            └──────────────────────────────┘
+```
 
-### The character
+The watch is a thin client. It records an AAC clip (16 kHz mono, about 3 KB per second) and posts it to the relay, together with the recent conversation. The relay transcribes the clip on your Mac, asks Claude for a one- or two-sentence reply in your pet's personality, turns the reply into speech with Kokoro, and sends back `{ transcript, reply, audio }`. All the intelligence lives in the relay, so the watch app rarely needs updating.
 
-An original design: a soft jelly blob with a round face, drawn only with SwiftUI shapes (no image assets). It's the offline fallback for every pet, in that pet's colours (Pip is the mint one): it shows until the pet's pack has been downloaded, and in the picker when the relay can't be reached.
+```
+WatchApp/   watch-only SwiftUI app (XcodeGen project.yml + generated Muse.xcodeproj)
+relay/      the relay: Node/TypeScript server + Python speech worker (Parakeet, Kokoro)
+relay/pets/ the pet catalog (pets.json) and art packs the watch downloads
+docs/       screenshots, AI-generated concept art, the POC product doc
+scripts/    make_pet_art.py: cuts the concept art into watch-sized stills
+```
 
-| State | What it does |
-|---|---|
-| idle | breathes gently, sways and blinks every few seconds |
-| listening | eyes go wide, mouth makes a little "o", sound rings ripple out |
-| thinking | eyes look up to the side, three dots circle over its head |
-| speaking | bounces, and the mouth opens on each word the voice speaks |
-| error | turns grey, frowns, shivers and gets a drop of sweat |
-
-On the charger it shows a lightning bolt and gives a little haptic tap.
-
-### The loop
-
-1. Tap the character and talk. Pip listens (the listening look, a haptic) and stops on its own after about 1.5 s of quiet, after 6 s if you say nothing, or at 20 s. Tap again to send early.
-2. The watch records a small AAC file (mono, 16 kHz, about 3 KB per second) and sends it to `POST {relayURL}/ask-audio` together with the conversation history.
-3. The relay turns the recording into text with a local open-source engine (Parakeet on Apple Silicon, whisper.cpp elsewhere). It asks Claude (`claude-haiku-5-5` by default) for a reply of one or two short sentences, and speaks the reply with a natural local voice (Kokoro). It returns `{ "transcript", "reply", "audio" }`. The watch shows "You: …" with what it heard.
-4. The watch plays the reply clip with `AVAudioPlayer`, and Pip's mouth follows the loudness. It shows the reply under the character and taps your wrist. If there's no clip (other languages, no TTS on the relay, or **Watch voice** picked in Settings), it speaks with `AVSpeechSynthesizer` instead. Long replies use a smaller font and scroll with the Digital Crown.
-
-Typing is the fallback: **long-press** the character for the system dictation/scribble sheet, or tap the **Ask Pip…** field. Those send text to `POST {relayURL}/ask` and get the same reply and audio. If microphone access is denied, a tap opens the same sheet.
-
-Settings → **Voice** lists the relay's voices (Heart, warm, is the default). **Test voice** plays a preview, and **Watch voice** chooses the on-device voice used as the fallback.
-
-### watchOS 8 choices
-
-The app targets **watchOS 8.0** and only uses APIs that exist there. Each deliberate choice is marked in the code with a `// watchOS8:` comment:
-
-- `NavigationView`, not `NavigationStack` (watchOS 9).
-- `ObservableObject` + `@Published`, not the `@Observable` macro (watchOS 10).
-- Voice through `AVAudioRecorder` with metering and `AVAudioSession.requestRecordPermission` (watchOS 4+), not `AVAudioApplication` (watchOS 10). `SFSpeechRecognizer` doesn't exist on watchOS, so speech-to-text runs on the relay.
-- System dictation through `WKExtension…presentTextInputController` (long press) with a `TextField` fallback.
-- Reply audio through `AVAudioPlayer` with metering (watchOS 3+), with `AVSpeechSynthesizer` as the fallback.
-- Plain HTTPS request/response via `URLSession`. No WebSockets: TN3135 only allows low-level networking on watchOS for audio-streaming apps.
-- `TimelineView(.animation(minimumInterval:paused:))` (watchOS 8) for the animation, capped at 20 fps for the Series 3.
-- `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
-- `Locale.languageCode` (its replacement is watchOS 9+).
-
-The sources are type-checked with `swiftc -typecheck` against `arm64-apple-watchos8.0-simulator`, `arm64_32-apple-watchos8.0` and `armv7k-apple-watchos8.0`, which flags any API newer than watchOS 8. For example, a `NavigationStack` canary fails with "only available in watchOS 9.0 or newer". This checks types and availability only; it doesn't generate `armv7k` code.
+The relay's API, limits and engines are documented in [relay/README.md](relay/README.md).
 
 ## Requirements
 
-- Apple Watch Series 3 on watchOS 8.8.x, paired to an iPhone (iOS 16 or earlier)
-- A Mac with **Xcode 26.x** for the device build (Xcode 27 can't target watchOS 8 or `armv7k`)
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) if you change `project.yml` (`brew install xcodegen`)
-- Node.js 22.18 or newer for the relay
-- A free Apple Account (reinstall every 7 days) or the paid Apple Developer Program
+- **A Mac with Apple Silicon** (M1 or later). The local speech models (Parakeet, Kokoro) run on MLX. On other machines the relay still works with whisper.cpp for speech-to-text and the watch's own voice.
+- **Xcode.** Any recent Xcode for the simulator. For a real Series 3 you need **Xcode 26.x**, because Xcode 27 dropped watchOS 8 and the `armv7k` architecture.
+- **Node.js 24** (22.18 or newer works) for the relay.
+- **Python 3.12** in a virtual environment for the speech models (`uv` or `python3 -m venv`), plus `ffmpeg`.
+- **An Anthropic API key** from the [Anthropic Console](https://console.anthropic.com/). It stays in `relay/.env` on your Mac.
+- For a real watch: an **Apple Watch Series 3 on watchOS 8.8.x** paired to an iPhone, and a free Apple Account (apps expire after 7 days) or a paid Apple Developer Program membership.
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) only if you change `WatchApp/project.yml` (`brew install xcodegen`).
 
-## Building the watch app
+## Quick start (simulator)
 
-The generated `WatchApp/Muse.xcodeproj` is committed. If you edit `WatchApp/project.yml`, regenerate it:
+**1. Start the relay.** With `MOCK=1` it answers with canned replies and needs no API key:
 
 ```sh
-cd WatchApp
-xcodegen generate
+cd relay
+npm install
+MOCK=1 npm start
 ```
 
-### On a Series 3 (Xcode 26.x)
+For real replies and voice, set up the speech worker and your key (see [Running the relay](#running-the-relay)).
 
-1. Open `WatchApp/Muse.xcodeproj` in Xcode 26.x.
-2. In the **Muse** target, under *Signing & Capabilities*, pick your team. Change the bundle identifier if Xcode says it's taken.
-3. Plug in the iPhone the watch is paired with, unlock both, and enable Developer Mode on the watch if it asks (Settings → Privacy & Security).
-4. Choose the watch as the run destination and press Run. The first install can take several minutes over the phone.
-5. On the watch, open **Muse** → scroll down → **Settings**, and set the relay URL (see below).
-
-The project leaves `ARCHS` at Xcode's standard value. With the 8.0 target, Xcode 27 tries to build `armv7k` and refuses ("The armv7k architecture is deprecated"), which suggests the standard value includes `armv7k` for watchOS 8 targets. This is unverified on Xcode 26. If the Xcode 26 build has no `armv7k` slice (`lipo -archs` on the app binary), add it under *Build Settings → Architectures*.
-
-### In the simulator (any recent Xcode)
-
-Xcode 27 only accepts watchOS 9.0+, so override the deployment target on the command line. Don't change it in `project.yml`:
+**2. Build and run the watch app** in the simulator. Xcode 27 only builds for watchOS 9.0+, so override the deployment target on the command line (don't change it in `project.yml`):
 
 ```sh
 cd WatchApp
@@ -138,52 +115,208 @@ xcodebuild -project Muse.xcodeproj -scheme Muse -sdk watchsimulator \
   -derivedDataPath build WATCHOS_DEPLOYMENT_TARGET=9.0 build
 ```
 
-Or set *Minimum Deployments* to 9.0 locally in Xcode and don't commit that change.
+Or open `WatchApp/Muse.xcodeproj` in Xcode, set *Minimum Deployments* to 9.0 locally (don't commit that), pick a watch simulator and press Run.
 
-Useful launch arguments (Xcode → Scheme → Run → Arguments, or `xcrun simctl launch … -pinState thinking`):
+**3. Point the app at the relay.** In the app, scroll down to **Settings** and set the relay URL to `http://127.0.0.1:8787` (the simulator shares your Mac's network). Or pass `-relayURL http://127.0.0.1:8787` as a launch argument.
+
+Then pick a pet, name it, tap it and talk. In the simulator the microphone is your Mac's.
+
+<details>
+<summary>Launch arguments for testing and screenshots</summary>
+
+Set them in Xcode (Scheme → Run → Arguments) or with `xcrun simctl launch <device> io.github.rmadrazo97.iwatchmuse.watchkitapp -pinState thinking`.
 
 | Argument | Effect |
 |---|---|
-| `-pinState idle\|listening\|thinking\|speaking\|error` | freeze the character in one state (for screenshots and design work) |
+| `-pinState idle\|listening\|thinking\|speaking\|error` | freeze the character in one state |
 | `-demoReply "…"`, `-demoHeard "…"` | sample texts shown with `-pinState` |
 | `-relayURL http://…` | override the relay URL without opening Settings |
 | `-autoAsk "hello"` | Debug builds only: send one question at launch |
-| `-autoListen YES` | Debug builds only: act as if the character was tapped at launch (starts recording) |
-| `-autoDictate YES` | Debug builds only: act as if the character was long-pressed at launch (system input sheet) |
+| `-autoListen YES` | Debug builds only: start recording at launch, as if the pet was tapped |
+| `-autoDictate YES` | Debug builds only: open the system input sheet at launch |
 | `-demoPetPage 4`, `-demoChoosePet coco`, `-demoPetName "Sparky"` | Debug builds only: drive the first-run pet picker without taps |
-| `-demoSpin 2` | Debug builds only: open the spin screen on that turntable view (simctl can't turn the crown) |
-| `-forceTextFieldFallback YES` | Debug builds only: behave as if the dictation sheet can't be presented, to test the text-field fallback |
+| `-demoSpin 2` | Debug builds only: open the spin screen on that turntable view (`simctl` can't turn the crown) |
+| `-forceTextFieldFallback YES` | Debug builds only: act as if the dictation sheet can't be shown |
+
+</details>
+
+## Building for a real Series 3
+
+The Series 3 runs watchOS 8 on a 32-bit `armv7k` chip. Only **Xcode 26.x** can still build for it, and it can live next to a newer Xcode. Select it per command with `DEVELOPER_DIR` (adjust the path to wherever you installed Xcode 26):
+
+```sh
+cd WatchApp
+DEVELOPER_DIR=/Applications/Xcode-26.6.app/Contents/Developer \
+  xcodebuild -project Muse.xcodeproj -scheme Muse -sdk watchos -configuration Release \
+  -derivedDataPath build-xc26 CODE_SIGNING_ALLOWED=NO build
+lipo -archs build-xc26/Build/Products/Release-watchos/Muse.app/Muse   # armv7k arm64_32 arm64
+```
+
+**Current status:** this unsigned device build has been verified with Xcode 26.6 and contains the `armv7k` slice. **Signing and installing on a real watch haven't been done yet.** The expected steps are:
+
+1. Open `WatchApp/Muse.xcodeproj` in Xcode 26.x.
+2. In the **Muse** target → *Signing & Capabilities*, choose your own team. Change the bundle identifier if Xcode says it's taken. Don't commit your team ID.
+3. Connect the iPhone the watch is paired with, unlock both, and turn on Developer Mode on the watch if asked.
+4. Choose the watch as the run destination and press Run. The first install over the phone can take several minutes.
+5. On the watch, open **Muse** → **Settings** and enter the relay URL and shared secret (see below).
+
+A real watch reaches the relay over Wi-Fi, so the relay has to listen on your network (`HOST=0.0.0.0`) with a shared secret, and the watch uses your Mac's LAN address, such as `http://192.168.1.20:8787`. Debug builds allow plain HTTP to local hostnames (`NSAllowsLocalNetworking`); Release builds need `https://` for hostnames. Keep your wrist up while the pet is thinking: watchOS suspends the app when you lower it.
 
 ## Running the relay
+
+### One-time setup
 
 ```sh
 cd relay
 npm install
-MOCK=1 npm start                       # canned replies, no API key needed
-export MUSE_SECRET=$(openssl rand -hex 16); echo "$MUSE_SECRET"   # enter this in the watch's Settings
-ANTHROPIC_API_KEY=sk-... npm start                                  # real replies from Claude
+cp .env.example .env        # then put your Anthropic API key in .env
+
+# Local speech models (Apple Silicon): Parakeet + Kokoro in one Python venv
+brew install ffmpeg
+uv venv --python 3.12 .venv-speech            # or: python3 -m venv .venv-speech
+uv pip install --python .venv-speech/bin/python -r speech/requirements.txt
 ```
 
-The relay prints the URL to put in the watch's Settings, e.g. `http://192.168.1.20:8787`. Voice questions need a local speech-to-text engine: Parakeet (Apple Silicon) or whisper.cpp, plus ffmpeg. Setup, measurements, options and the shared secret are in [relay/README.md](relay/README.md#speech-to-text).
+The first start downloads about 2.7 GB of models into `relay/models/hf` (git-ignored).
 
-### Reaching the relay from the watch
+### Start it
 
-- Put the Mac (or whatever runs the relay) and the watch/iPhone on the **same Wi-Fi**.
-- Use the Mac's **LAN IP**, not `localhost`. The relay listens on `0.0.0.0:8787` and logs the LAN address at startup.
-- **HTTPS and ATS.** App Transport Security blocks plain HTTP to *hostnames* by default. The **Debug** configuration merges `WatchApp/Config/Info-Debug.plist`, which sets `NSAllowsLocalNetworking`, so Debug builds can also use local names such as `http://my-mac.local:8787`. Release builds have no exception and need `https://` for any hostname, e.g. behind a reverse proxy or a tunnel such as Cloudflare Tunnel or Tailscale Funnel.
-- **Bare IP addresses are not covered by ATS.** In the watchOS 27.2 simulator, a **Release** build also reached `http://<LAN IP>:8787`. This hasn't been checked on watchOS 8. Plain HTTP means anyone on the same Wi-Fi can read the questions, the replies and the shared secret, so use it only on a network you trust.
-- **Shared secret.** A real (non-mock) relay refuses to start on the network without `MUSE_SECRET`, unless you set `HOST=127.0.0.1` or `ALLOW_OPEN=1`. Enter the same value in the watch's Settings.
-- **Keep your wrist up** while Pip is thinking. watchOS suspends the app when the wrist goes down; the request is then dropped and Pip says "Lost connection. Try again."
+```sh
+cd relay
+node --env-file=.env src/server.ts
+```
 
-## Not verified yet
+By default the relay listens on **`127.0.0.1:8787`**, which is enough for the simulator. For a real watch, set `HOST=0.0.0.0` and a `MUSE_SECRET` in `.env` (`openssl rand -hex 16`) and enter the same secret in the watch's Settings. The relay refuses to listen on the network without a secret. It logs the URL to use on the watch at startup.
 
-- Install and run on a real Series 3 (watchOS 8.8.x, `armv7k`): no Xcode 26 on the build Mac.
-- Recording on a real watch. In the watchOS 27.2 simulator the microphone recorded from the Mac's mic, and a spoken question ("What is the capital of Japan?") came back transcribed and answered. Microphone quality, the silence thresholds and the permission prompt on a Series 3 with watchOS 8 are untested.
-- The dictation sheet opened from a long press on watchOS 8. On the watchOS 27.2 simulator the tap opens the system input sheet; dictation itself isn't available there. If `visibleInterfaceController` is nil on watchOS 8, the status line points at the **Ask Pip…** field instead. That field path hasn't been driven by hand yet.
-- That the single-target watch-only app shape (`WKApplication` + `WKWatchOnly`) installs and launches on watchOS 8.
-- Speaker playback of app audio (the relay's voice clip through `AVAudioPlayer`) on a real Series 3 with watchOS 8. In the simulator the clip plays through the Mac. Also unverified: speech volume and quality through the Series 3 speaker, and which on-device voices watchOS 8 offers.
-- Real Claude replies have only been exercised from the Mac simulator and with `curl`, not from a watch on Wi-Fi.
+### Keep it running with a LaunchAgent (optional, macOS)
+
+A LaunchAgent starts the relay when you log in and restarts it if it stops. Your key stays in `relay/.env` (read with `--env-file`); never put it in the plist.
+
+Create `~/Library/LaunchAgents/com.example.iwatchmuse.relay.plist`, replacing `/path/to/iwatch-muse` and the Node path (`which node`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.example.iwatchmuse.relay</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/node</string><string>--env-file=.env</string><string>src/server.ts</string>
+  </array>
+  <key>WorkingDirectory</key><string>/path/to/iwatch-muse/relay</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/tmp/iwatchmuse-relay.log</string>
+  <key>StandardErrorPath</key><string>/tmp/iwatchmuse-relay.log</string>
+</dict></plist>
+```
+
+`PATH` must include `ffmpeg` (Homebrew's `bin`). Then:
+
+```sh
+# install and start
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.iwatchmuse.relay.plist
+# restart after changing .env or updating the code
+launchctl kickstart -k gui/$(id -u)/com.example.iwatchmuse.relay
+# status and logs
+launchctl print gui/$(id -u)/com.example.iwatchmuse.relay | grep -E 'state|pid'
+tail -f /tmp/iwatchmuse-relay.log
+# stop and remove
+launchctl bootout gui/$(id -u)/com.example.iwatchmuse.relay
+rm ~/Library/LaunchAgents/com.example.iwatchmuse.relay.plist
+```
+
+## Configuration
+
+The relay reads its settings from the environment, usually `relay/.env` (copied from [`relay/.env.example`](relay/.env.example); `.env` is git-ignored and must never be committed). The main keys:
+
+| Key | Default | What it does |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | (none) | Your Anthropic API key. Required unless `MOCK=1`. |
+| `MUSE_SECRET` | (none) | Shared secret the watch sends as `X-Muse-Secret`. Required when `HOST` isn't loopback. |
+| `HOST` | `127.0.0.1` | `0.0.0.0` to reach the relay from a watch on your Wi-Fi. |
+| `PORT` | `8787` | |
+| `MODEL` | `claude-haiku-5-5` | Claude model for replies. |
+| `EFFORT` | `low` | `low`, `medium` or `high`. |
+| `MAX_TOKENS` | `1024` | Includes the model's thinking. |
+| `MAX_CONCURRENT` / `MAX_PER_MINUTE` | `4` / `30` | Abuse limits; extra requests get `429`. |
+| `STT` | `auto` | Speech to text: `auto`, `parakeet`, `whisper` or `mock`. |
+| `TTS` | `auto` | Reply voice: `auto`, `kokoro`, `none` or `mock`. |
+| `KOKORO_VOICE` / `KOKORO_SPEED` | `af_heart` / `1.0` | Default voice and pace. |
+| `MOCK` | off | `1` for canned replies with no key and no network. |
+| `ALLOW_OPEN` | off | `1` to allow a network relay without a secret (not recommended). |
+
+The full list is in [relay/README.md](relay/README.md#settings-environment). On the watch, **Settings** holds the relay URL, the shared secret, the reply voice and your pet.
+
+## Costs and privacy
+
+- **Your voice stays on your Mac.** The watch sends the recording only to your relay, which transcribes it locally and deletes it right after. No audio goes to Anthropic or anyone else.
+- **Text goes to Anthropic.** The transcript, the recent conversation (up to 16 turns) and the pet's personality are sent to the Claude API to get a reply. Anthropic's [privacy policy](https://www.anthropic.com/legal/privacy) and terms apply.
+- **You pay for the API calls.** Each question is one Claude request with a short reply on your own key. With the default `claude-haiku-5-5` and `EFFORT=low` it's a small amount per question, but check the [current pricing](https://www.anthropic.com/pricing) and set a spend limit in the Anthropic Console. Speech and voice are local and free.
+- **The relay keeps no history.** It logs one line per request (path, status, timing) and never what you said or the reply. The conversation lives on the watch.
+- **Plain HTTP on your Wi-Fi.** Between the watch and the relay, questions, replies and the shared secret are not encrypted. Use it on a network you trust, or put the relay behind HTTPS.
+
+## Credits and third-party licenses
+
+iwatch-muse uses these models and libraries. They are downloaded at setup time, not bundled in this repo.
+
+| Component | Used for | License |
+|---|---|---|
+| [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (MLX weights [`mlx-community/parakeet-tdt-0.6b-v3`](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3)) | speech to text | **CC-BY-4.0** |
+| [parakeet-mlx](https://github.com/senstella/parakeet-mlx) | running Parakeet on MLX | Apache-2.0 |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (MLX weights `prince-canuma/Kokoro-82M`) | the pets' voices | Apache-2.0 |
+| [mlx-audio](https://github.com/Blaizzy/mlx-audio) | running Kokoro on MLX | MIT |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and the Whisper `ggml` models | optional speech to text on any machine | MIT |
+| [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) | calling Claude | MIT |
+| [ffmpeg](https://ffmpeg.org/) | decoding and encoding audio (installed separately) | LGPL/GPL |
+
+**Parakeet attribution (CC-BY-4.0):** speech recognition uses *Parakeet TDT 0.6B v3* by NVIDIA, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model is used unmodified, converted to MLX by the mlx-community.
+
+**Pet art:** the eight pets are original characters. Their concept art was generated with **Google Gemini** and approved by the project owner; see [docs/concepts](docs/concepts/README.md). [`scripts/make_pet_art.py`](scripts/make_pet_art.py) cuts it into the watch's stills. Claude is a product of Anthropic.
+
+## Roadmap
+
+- **Install and test on a real Series 3:** signing, installing, the microphone, speaker playback and the dictation sheet on watchOS 8.
+- **3D pets:** real breathing, blinking and talking animation instead of a scaled still.
+- **A new name:** move away from "Muse" to a name of its own (app name, bundle identifier and docs).
+- HTTPS for the relay outside your home Wi-Fi.
+
+<details>
+<summary>What hasn't been verified on real hardware yet</summary>
+
+- Installing and launching on a Series 3 (watchOS 8.8.x, `armv7k`), including the watch-only app shape (`WKApplication` + `WKWatchOnly`).
+- Recording quality, the silence thresholds and the microphone permission prompt on a Series 3.
+- The long-press dictation sheet on watchOS 8.
+- Playing the relay's voice clip through the Series 3 speaker, and which on-device voices watchOS 8 offers.
+- Real Claude replies from a watch on Wi-Fi (so far only from the simulator and `curl`).
+
+</details>
+
+<details>
+<summary>watchOS 8 choices</summary>
+
+The app targets watchOS 8.0. Each deliberate choice is marked in the code with a `// watchOS8:` comment:
+
+- `NavigationView`, not `NavigationStack` (watchOS 9).
+- `ObservableObject` + `@Published`, not the `@Observable` macro (watchOS 10).
+- `AVAudioRecorder` with metering and `AVAudioSession.requestRecordPermission`, not `AVAudioApplication` (watchOS 10). `SFSpeechRecognizer` doesn't exist on watchOS, so speech-to-text runs on the relay.
+- System dictation through `WKExtension…presentTextInputController` with a `TextField` fallback.
+- Reply audio through `AVAudioPlayer`, with `AVSpeechSynthesizer` as the fallback.
+- Plain HTTPS request/response with `URLSession`; no WebSockets (TN3135 limits low-level networking on watchOS).
+- `TimelineView(.animation(minimumInterval:paused:))` for the animation, capped at 20 fps.
+- `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
+
+The sources are type-checked with `swiftc -typecheck` against `arm64-apple-watchos8.0-simulator`, `arm64_32-apple-watchos8.0` and `armv7k-apple-watchos8.0`, which flags any API newer than watchOS 8.
+
+</details>
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a problem and what to do if your API key leaks. In short: keep your key in `relay/.env`, never commit it, and keep the relay on `127.0.0.1` unless a real watch needs to reach it.
 
 ## License
 
-TBD.
+**Not chosen yet.** The project owner hasn't decided on a license, so for now no license is granted: all rights are reserved by the author. A license will be added before this leaves the proof-of-concept stage. The third-party models and libraries above keep their own licenses.
