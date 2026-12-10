@@ -132,7 +132,7 @@ The watch's pets live in [`pets/pets.json`](pets/pets.json). It is bundled into 
 
 → `200 { "reply": "How about Biscuit? It's cozy and a little bit silly.", "audio": "<base64 AAC>", "audioType": "audio/mp4" }`
 
-`pet` and `name` (optional) make the reply come from the user's pet (see [Pets](#pets)). `voice` (optional) picks a relay voice; empty means the pet's own voice. Send `"device"` to get no `audio` and have the watch speak on-device. `audio` is left out when there's no TTS engine, the reply isn't English, or TTS failed; the reply text still comes back.
+`pet` and `name` (optional) make the reply come from the user's pet (see [Pets](#pets)). `speed` (optional number, clamped to 0.7–1.5, 1 is normal) sets the reply voice's pace. `length` (optional, `"short"` or `"normal"`) asks for an extra-short one-sentence reply when `"short"`. Both come from the watch's Settings; when they're missing or invalid the relay behaves exactly as before (no error). `voice` (optional) picks a relay voice; empty means the pet's own voice. Send `"device"` to get no `audio` and have the watch speak on-device. `audio` is left out when there's no TTS engine, the reply isn't English, or TTS failed; the reply text still comes back.
 
 Errors come back as `{ "error": "..." }` with 400 (bad body), 401 (wrong secret), 413 (too long), 429 (too many requests), 502/503 (upstream trouble) or 500. The error text is plain and short, and the watch shows it as is.
 
@@ -143,6 +143,7 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 - `audio`: the recording (the watch sends AAC in an `.m4a`, mono, 16 kHz; anything ffmpeg reads works)
 - `history`: optional, the same JSON list as `/ask`
 - `voice`: optional, as for `/ask`
+- `pet`, `name`, `speed`, `length`: optional, as for `/ask`
 
 → `200 { "transcript": "what's a good name for a cat", "reply": "How about Biscuit?", "audio": "…", "audioType": "audio/mp4" }`
 
@@ -152,7 +153,7 @@ The relay cleans `history` before it calls Claude. It keeps only `user`/`assista
 
 `GET /pets` → `{ "formatVersion": 1, "pets": [ { "id", "defaultName", "tagline", "voice", "colors", "packVersion", "hasArt", "hasThumb" } ] }`, `GET /pets/<id>/pack` → that pet's art pack, and `GET /pets/<id>/thumb` → its picker still. All need the shared secret but don't count against the rate limits.
 
-`POST /speak` with `{ "text": "...", "voice": "..." }` → `{ "audio": "…", "audioType": "audio/mp4" }`: a voice preview for Settings (text capped at 200 characters; counts against the rate limits).
+`POST /speak` with `{ "text": "...", "voice": "...", "speed": 1.2 }` (`speed` optional) → `{ "audio": "…", "audioType": "audio/mp4" }`: a voice preview for Settings (text capped at 200 characters; counts against the rate limits).
 
 `/ask-audio` has the same secret check, rate limits and time budget as `/ask` (they share the counters). Uploads up to 2 MB are accepted (20 s of the watch's audio is about 60 KB). Silence or noise gives `422 { "error": "I didn't catch that. Try again." }` without calling Claude. `415` means the body wasn't multipart. If speech-to-text isn't set up you get `503`, and if it fails on the clip you get `502`.
 

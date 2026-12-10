@@ -16,12 +16,13 @@ struct MyPetView: View {
                     PetPortraitView(palette: pet.palette, animations: pets.animations)
                         .frame(height: 64)
                     Text(settings.displayName).font(.headline)
-                    Text("\(pet.defaultName) · \(pet.tagline)")
+                    Text(settings.displayName == pet.defaultName ? pet.tagline : "\(pet.defaultName) · \(pet.tagline)")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
             }
             Section(header: Text("Name")) {
                 // watchOS8: tapping the field opens the dictation / scribble / keyboard sheet.

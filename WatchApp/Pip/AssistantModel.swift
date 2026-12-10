@@ -418,7 +418,7 @@ final class AssistantModel: ObservableObject {
 
     /// The app opened, or the wrist came up (Settings → Feel → Wrist raise).
     func greet(firstTime: Bool) {
-        guard pinnedState == nil, state == .idle else { return }
+        guard pinnedState == nil, state == .idle, bubble == nil else { return }
         let wasSleepy = isSleepy
         noteActivity()
         if !firstTime && !wasSleepy { return }
@@ -453,7 +453,7 @@ final class AssistantModel: ObservableObject {
         bubble = line
         bubbleTask?.cancel()
         bubbleTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard !Task.isCancelled else { return }
             self?.bubble = nil
         }

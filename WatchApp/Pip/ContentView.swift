@@ -38,6 +38,17 @@ struct ContentView: View {
                              })
                     .frame(height: characterHeight)
 
+                if assistant.state == .error {
+                    Text(statusLine)
+                        .font(.footnote)
+                        .foregroundColor(statusColor)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                // Right under the pet, so Stop and Retry are always on the first screen.
+                controls
+
                 if showsReply {
                     Text(assistant.reply)
                         .font(ReplyText.font(for: settings.textSize, length: assistant.reply.count))
@@ -45,13 +56,13 @@ struct ContentView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text(statusLine)
-                    .font(.footnote)
-                    .foregroundColor(statusColor)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-
-                controls
+                if assistant.state != .error {
+                    Text(statusLine)
+                        .font(.footnote)
+                        .foregroundColor(statusColor)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                }
 
                 // watchOS8: tapping a TextField opens the system input sheet
                 // (dictation, scribble). It is the fallback when the system sheet
@@ -155,16 +166,17 @@ struct ContentView: View {
         case .error:
             if assistant.canRetry {
                 VStack(spacing: 4) {
-                    Button {
-                        assistant.retry()
-                    } label: {
-                        Label("Retry", systemImage: "arrow.clockwise")
+                    HStack(spacing: 6) {
+                        RoundButton(icon: "arrow.clockwise", label: "Retry", tint: .green) { assistant.retry() }
+                        RoundButton(icon: "gearshape", label: "Connection settings") {
+                            router.open(.settings, settings: .connection)
+                        }
                     }
-                    Button {
-                        router.open(.settings, settings: .connection)
-                    } label: {
-                        Text("Settings › Connection").font(.footnote)
-                    }
+                    Text("Is the relay running? Check Settings › Connection.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 EmptyView()
@@ -198,7 +210,8 @@ struct ContentView: View {
     private var characterHeight: CGFloat {
         // Fill most of the first screen (Series 3: 136×170 or 156×195 points),
         // and make room for the reply text when there is one.
-        WKInterfaceDevice.current().screenBounds.height * (showsReply ? 0.34 : 0.5)
+        // An error gets a smaller pet so the message, Retry and the Settings hint fit.
+        WKInterfaceDevice.current().screenBounds.height * (showsReply || assistant.state == .error ? 0.32 : 0.44)
     }
 
     private var statusColor: Color {
@@ -214,12 +227,12 @@ struct ContentView: View {
             if let bubble = assistant.bubble { return bubble }
             if assistant.isSleepy { return "Zzz… tap to wake me" }
             if assistant.isCharging { return "Mmm, charging. Double-tap to talk." }
-            return assistant.heard.isEmpty ? "Double-tap to talk · hold for menu" : "You: \(assistant.heard)"
+            return assistant.heard.isEmpty ? "Double-tap me to talk" : "You: \(assistant.heard)"
         case .listening: return "Listening… tap to send"
         case .thinking: return "Thinking…"
         case .speaking: return assistant.heard.isEmpty ? "" : "You: \(assistant.heard)"
         case .error:
-            return assistant.canRetry ? "\(assistant.errorMessage) Check the relay is running." : assistant.errorMessage
+            return assistant.errorMessage
         }
     }
 }

@@ -11,25 +11,49 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            link(.pet, "Pet", "pawprint") { MyPetView() }
-            link(.voice, "Voice", "speaker.wave.2") { VoiceSettingsView() }
-            link(.replies, "Replies", "text.bubble") { ReplySettingsView() }
-            link(.feel, "Feel", "hand.tap") { FeelSettingsView() }
-            link(.prompts, "Quick prompts", "bolt") { PromptSettingsView() }
-            link(.connection, "Connection", "wifi") { ConnectionSettingsView() }
-            link(.reset, "Reset", "arrow.counterclockwise") { ResetSettingsView() }
+            row(.pet, "Pet", "pawprint")
+            row(.voice, "Voice", "speaker.wave.2")
+            row(.replies, "Replies", "text.bubble")
+            row(.feel, "Feel", "hand.tap")
+            row(.prompts, "Quick prompts", "bolt")
+            row(.connection, "Connection", "wifi")
+            row(.reset, "Reset", "arrow.counterclockwise")
             Text("Pip \(PipSettings.appVersion)")
                 .font(.footnote)
                 .foregroundColor(.secondary)
         }
+        // The pushes live outside the list: a watchOS `List` only builds the rows on
+        // screen, so a link on a lower row couldn't be opened from code (the error
+        // screen's "Settings › Connection" hint).
+        .background(sectionLinks)
         .navigationTitle("Settings")
     }
 
-    private func link<Destination: View>(_ page: Router.SettingsPage, _ title: String, _ icon: String,
-                                         @ViewBuilder destination: () -> Destination) -> some View {
-        NavigationLink(destination: destination(), tag: page, selection: $router.settingsPage) {
+    private func row(_ page: Router.SettingsPage, _ title: String, _ icon: String) -> some View {
+        Button {
+            router.settingsPage = page
+        } label: {
             Label(title, systemImage: icon)
         }
+    }
+
+    private var sectionLinks: some View {
+        VStack {
+            hiddenLink(.pet) { MyPetView() }
+            hiddenLink(.voice) { VoiceSettingsView() }
+            hiddenLink(.replies) { ReplySettingsView() }
+            hiddenLink(.feel) { FeelSettingsView() }
+            hiddenLink(.prompts) { PromptSettingsView() }
+            hiddenLink(.connection) { ConnectionSettingsView() }
+            hiddenLink(.reset) { ResetSettingsView() }
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    private func hiddenLink<Destination: View>(_ page: Router.SettingsPage,
+                                               @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination(), tag: page, selection: $router.settingsPage) { EmptyView() }
     }
 }
 
@@ -184,7 +208,7 @@ struct PromptSettingsView: View {
                 Button("Restore defaults") { settings.quickPrompts = PipSettings.defaultQuickPrompts }
             }
         }
-        .navigationTitle("Quick prompts")
+        .navigationTitle("Prompts")
     }
 }
 
@@ -203,6 +227,17 @@ struct ConnectionSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Button {
+                    Task { await test() }
+                } label: {
+                    Label(testing ? "Testing…" : "Test connection", systemImage: "antenna.radiowaves.left.and.right")
+                }
+                .disabled(testing)
+                if let result = testResult {
+                    resultView(result)
+                }
+            }
             Section(header: Text("Relay URL"),
                     footer: Text("Example: http://192.168.1.20:8787 (dev) or https://pip.example.com")) {
                 TextField("Relay URL", text: $settings.relayURL)
@@ -225,17 +260,6 @@ struct ConnectionSettingsView: View {
                 }
             }
             Section {
-                Button {
-                    Task { await test() }
-                } label: {
-                    Label(testing ? "Testing…" : "Test connection", systemImage: "antenna.radiowaves.left.and.right")
-                }
-                .disabled(testing)
-                if let result = testResult {
-                    resultView(result)
-                }
-            }
-            Section {
                 HStack {
                     Text("App version")
                     Spacer()
@@ -245,6 +269,12 @@ struct ConnectionSettingsView: View {
             }
         }
         .navigationTitle("Connection")
+        #if DEBUG
+        // `-demoTestConnection YES` runs the test when the screen opens (screenshots).
+        .task {
+            if UserDefaults.standard.bool(forKey: "demoTestConnection"), testResult == nil { await test() }
+        }
+        #endif
     }
 
     @ViewBuilder

@@ -36,13 +36,16 @@ Screenshots are from the watchOS 27.2 simulator (Apple Watch SE, 40 mm).
 ## Features
 
 - **8 original pets.** On first launch you swipe (or turn the Crown) through the picker, choose one and name it with dictation, scribble or the keyboard. You can rename it or switch pets later in Settings.
-- **Push-to-talk voice.** Tap the pet and talk. The watch records a small audio clip and sends it to the relay on your Mac, which transcribes it locally with **NVIDIA Parakeet** (or whisper.cpp).
+- **Push-to-talk voice.** Double-tap the pet (or press the green mic button) and talk; tap again to send. The watch records a small audio clip and sends it to the relay on your Mac, which transcribes it locally with **NVIDIA Parakeet** (or whisper.cpp).
 - **Claude replies.** The relay asks Claude for a short, spoken-style answer, in the voice and personality of your pet and using the name you gave it.
 - **A natural voice.** The relay speaks the reply with **Kokoro**, a small local text-to-speech model, and the watch plays it while the pet's mouth follows along. Each pet has its own voice. If there's no clip (other languages, or no voice set up), the watch uses its built-in voice.
 - **Crown spin.** Turn the Digital Crown to spin your pet around on a six-view turntable.
-- **Typing fallback.** Long-press the pet for the system dictation/scribble sheet, or use the text field.
+- **Typing and quick prompts.** Menu → Talk has the system dictation/scribble sheet, a text field and one-tap quick prompts.
 - **Built for watchOS 8.** Only APIs that exist on watchOS 8 are used, and the animation is capped at 20 fps for the Series 3.
 - **Works offline-ish.** Without the relay, each pet falls back to a SwiftUI-drawn jelly blob in its colours, and the watch tells you it can't reach the relay.
+- **A menu and real Settings.** Hold the pet (or press ⋯) for Talk, History, My pet and Settings. Settings has a screen per topic: pet, voice (speed, text-only replies, a test phrase), replies (length, text size), feel (haptics, wrist raise, shake), quick prompts, connection (relay URL, a hidden secret, *Test connection*, app version) and reset.
+- **History.** The last 20 questions and answers stay on the watch (text only). Tap one to read it, play it again or ask again.
+- **A pet with moods.** It says hello when you open the app, bounces when you tap it, dozes off when you leave it alone, wakes up when you raise your wrist and gets dizzy when you shake it (shake is off by default).
 
 | Pet | Colour | Personality | Voice |
 |---|---|---|---|
@@ -60,6 +63,38 @@ The offline blob and its states:
 | idle | listening | thinking | speaking | error |
 |---|---|---|---|---|
 | ![idle](docs/screenshots/state-idle.png) | ![listening](docs/screenshots/state-listening.png) | ![thinking](docs/screenshots/state-thinking.png) | ![speaking](docs/screenshots/state-speaking.png) | ![error](docs/screenshots/state-error.png) |
+
+## Using Pip
+
+| home | talking | listening | can't reach the relay | dozing |
+|---|---|---|---|---|
+| ![Home: the pet, a mic button and a menu button](docs/screenshots/gui-home.png) | ![Talking: Stop and Repeat buttons above the reply](docs/screenshots/gui-speaking.png) | ![Listening: Send and Cancel](docs/screenshots/gui-listening.png) | ![Error: Retry and a shortcut to Settings › Connection](docs/screenshots/gui-error.png) | ![The pet dozing after a while](docs/screenshots/gui-sleepy.png) |
+
+| Gesture or button | What it does |
+|---|---|
+| Tap the pet | a little bounce and a line; wakes it up. While listening, a tap sends. |
+| Double-tap the pet, or 🎤 | start talking (tap again to send) |
+| Hold the pet, or ⋯ | the menu |
+| ⏹ / ↻ while it talks | stop / say it again |
+| ✈︎ / ✕ while it listens | send now / cancel |
+| ↻ / ⚙︎ when the relay can't be reached | retry the same question / open Settings › Connection |
+| Digital Crown | scrolls a long reply; on the spin screen it turns the pet |
+
+| menu | talk | history | my pet |
+|---|---|---|---|
+| ![Menu](docs/screenshots/gui-menu.png) | ![Talk: speak, dictate, type, quick prompts](docs/screenshots/gui-talk.png) | ![History](docs/screenshots/gui-history.png) | ![My pet: rename or change pet](docs/screenshots/gui-pet.png) |
+
+Settings, one screen per topic:
+
+| settings | voice | replies | feel |
+|---|---|---|---|
+| ![Settings](docs/screenshots/gui-settings.png) | ![Voice](docs/screenshots/gui-settings-voice.png) | ![Replies](docs/screenshots/gui-settings-replies.png) | ![Feel](docs/screenshots/gui-settings-feel.png) |
+
+| quick prompts | connection | reset |
+|---|---|---|
+| ![Quick prompts](docs/screenshots/gui-settings-prompts.png) | ![Connection with Test connection](docs/screenshots/gui-settings-connection.png) | ![Reset](docs/screenshots/gui-settings-reset.png) |
+
+Everything is saved on the watch. Voice speed and reply length travel with each question as optional `speed` and `length` fields, which older relays ignore. The shared secret is never shown: Settings only says whether one is set, and you can replace or remove it. *Test connection* calls `GET /health` for the round-trip time, then `GET /voices` to check the secret.
 
 ## How it works
 
@@ -117,9 +152,9 @@ xcodebuild -project Pip.xcodeproj -scheme Pip -sdk watchsimulator \
 
 Or open `WatchApp/Pip.xcodeproj` in Xcode, set *Minimum Deployments* to 9.0 locally (don't commit that), pick a watch simulator and press Run.
 
-**3. Point the app at the relay.** In the app, scroll down to **Settings** and set the relay URL to `http://127.0.0.1:8787` (the simulator shares your Mac's network). Or pass `-relayURL http://127.0.0.1:8787` as a launch argument.
+**3. Point the app at the relay.** In the app, hold the pet (or press ⋯), open **Settings → Connection** and set the relay URL to `http://127.0.0.1:8787` (the simulator shares your Mac's network). Or pass `-relayURL http://127.0.0.1:8787` as a launch argument.
 
-Then pick a pet, name it, tap it and talk. In the simulator the microphone is your Mac's.
+Then pick a pet, name it, double-tap it and talk. In the simulator the microphone is your Mac's.
 
 <details>
 <summary>Launch arguments for testing and screenshots</summary>
@@ -132,6 +167,11 @@ Set them in Xcode (Scheme → Run → Arguments) or with `xcrun simctl launch <d
 | `-demoReply "…"`, `-demoHeard "…"` | sample texts shown with `-pinState` |
 | `-relayURL http://…` | override the relay URL without opening Settings |
 | `-autoAsk "hello"` | Debug builds only: send one question at launch |
+| `-petId luna`, `-characterName Luna` | skip the picker with that pet and name (any saved setting can be overridden the same way) |
+| `-demoScreen menu\|talk\|history\|pet\|settings\|settings.voice\|…` | Debug builds only: open that screen at launch (`settings.` + `pet`, `voice`, `replies`, `feel`, `prompts`, `connection` or `reset`) |
+| `-demoHistory YES` | Debug builds only: fill an empty history with three sample chats |
+| `-demoBubble "Hi!"`, `-demoSleepy YES` | a pet line under the pet (Debug builds only); the dozing look (with `-pinState idle`) |
+| `-demoTestConnection YES` | Debug builds only: run *Test connection* when Settings → Connection opens |
 | `-autoListen YES` | Debug builds only: start recording at launch, as if the pet was tapped |
 | `-autoDictate YES` | Debug builds only: open the system input sheet at launch |
 | `-demoPetPage 4`, `-demoChoosePet coco`, `-demoPetName "Sparky"` | Debug builds only: drive the first-run pet picker without taps |
@@ -158,7 +198,7 @@ lipo -archs build-xc26/Build/Products/Release-watchos/Pip.app/Pip   # armv7k arm
 2. In the **Pip** target → *Signing & Capabilities*, choose your own team. Change the bundle identifier if Xcode says it's taken. Don't commit your team ID.
 3. Connect the iPhone the watch is paired with, unlock both, and turn on Developer Mode on the watch if asked.
 4. Choose the watch as the run destination and press Run. The first install over the phone can take several minutes.
-5. On the watch, open **Pip** → **Settings** and enter the relay URL and shared secret (see below).
+5. On the watch, open **Pip**, hold the pet (or press ⋯) and go to **Settings → Connection**. Enter the relay URL and shared secret (see below), then press *Test connection*.
 
 A real watch reaches the relay over Wi-Fi, so the relay has to listen on your network (`HOST=0.0.0.0`) with a shared secret, and the watch uses your Mac's LAN address, such as `http://192.168.1.20:8787`. Debug builds allow plain HTTP to local hostnames (`NSAllowsLocalNetworking`); Release builds need `https://` for hostnames. Keep your wrist up while the pet is thinking: watchOS suspends the app when you lower it.
 
@@ -249,7 +289,7 @@ The relay reads its settings from the environment, usually `relay/.env` (copied 
 | `MOCK` | off | `1` for canned replies with no key and no network. |
 | `ALLOW_OPEN` | off | `1` to allow a network relay without a secret (not recommended). |
 
-The full list is in [relay/README.md](relay/README.md#settings-environment). On the watch, **Settings** holds the relay URL, the shared secret, the reply voice and your pet.
+The full list is in [relay/README.md](relay/README.md#settings-environment). On the watch, **Settings** holds the relay URL and shared secret (under Connection), the reply voice and speed, reply length and text size, haptics and reactions, quick prompts and your pet.
 
 ## Costs and privacy
 
@@ -288,7 +328,8 @@ iwatch-muse uses these models and libraries. They are downloaded at setup time, 
 
 - Installing and launching on a Series 3 (watchOS 8.8.x, `armv7k`), including the watch-only app shape (`WKApplication` + `WKWatchOnly`).
 - Recording quality, the silence thresholds and the microphone permission prompt on a Series 3.
-- The long-press dictation sheet on watchOS 8.
+- The dictation sheet (Menu → Talk) on watchOS 8.
+- The new controls by hand: double tap versus tap on the pet, the long press, haptics on and off, the wrist-raise greeting and the shake detector (accelerometer), and the Crown on long replies.
 - Playing the relay's voice clip through the Series 3 speaker, and which on-device voices watchOS 8 offers.
 - Real Claude replies from a watch on Wi-Fi (so far only from the simulator and `curl`).
 
@@ -306,7 +347,9 @@ The app targets watchOS 8.0. Each deliberate choice is marked in the code with a
 - Reply audio through `AVAudioPlayer`, with `AVSpeechSynthesizer` as the fallback.
 - Plain HTTPS request/response with `URLSession`; no WebSockets (TN3135 limits low-level networking on watchOS).
 - `TimelineView(.animation(minimumInterval:paused:))` for the animation, capped at 20 fps.
-- `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9).
+- `WKExtension`, not `WKApplication`. No WidgetKit complications (watchOS 9), and no ClockKit complication yet.
+- Menus and Settings use `List`, `Form`, `Toggle`, `Picker`, `NavigationLink(isActive:)` and `NavigationLink(tag:selection:)`, `Button(role:)` and `alert(_:isPresented:actions:message:)` (watchOS 8). No `Stepper` (watchOS 9).
+- Shake detection uses `CMMotionManager` accelerometer updates at 10 Hz, only while the home screen is up and the setting is on.
 
 The sources are type-checked with `swiftc -typecheck` against `arm64-apple-watchos8.0-simulator`, `arm64_32-apple-watchos8.0` and `armv7k-apple-watchos8.0`, which flags any API newer than watchOS 8.
 
