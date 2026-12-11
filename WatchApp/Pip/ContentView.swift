@@ -58,8 +58,8 @@ struct ContentView: View {
 
                 // The crown scrolls this screen, so spinning the pet with the
                 // crown happens on its own screen.
-                if !pets.turntable.isEmpty {
-                    NavigationLink(destination: PetSpinView(name: settings.displayName, frames: pets.turntable,
+                if let turntable = pets.turntable {
+                    NavigationLink(destination: PetSpinView(name: settings.displayName, frames: turntable,
                                                             startFrame: spinStart),
                                    isActive: $showsSpin) {
                         Label("Spin \(settings.displayName)", systemImage: "arrow.triangle.2.circlepath")
@@ -79,7 +79,7 @@ struct ContentView: View {
             #if DEBUG
             // Debug-only: `-demoSpin 2` opens the spin screen on that view (simctl can't turn the crown).
             let args = UserDefaults.standard
-            if args.object(forKey: "demoSpin") != nil, !pets.turntable.isEmpty {
+            if args.object(forKey: "demoSpin") != nil, pets.turntable != nil {
                 spinStart = args.integer(forKey: "demoSpin")
                 showsSpin = true
             }

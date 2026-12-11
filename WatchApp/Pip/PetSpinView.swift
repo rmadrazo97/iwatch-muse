@@ -4,22 +4,25 @@ import UIKit
 /// Turn the Digital Crown (or drag sideways) to spin the pet around.
 ///
 /// The frames are the pack's turntable: front, then turning right, round to
-/// the back and on to the front again (the far side is the mirrored near side).
-/// Only shown when the chosen pet's pack has a turntable.
+/// the back and on to the front again (36 rendered views for a 3D pet, 6 for
+/// one cut from concept art). Only shown when the chosen pet's pack has a
+/// turntable; frames are decoded as the crown reaches them.
 ///
 /// watchOS8: `focusable()` and `digitalCrownRotation(_:from:through:by:sensitivity:isContinuous:isHapticFeedbackEnabled:)`
 /// are watchOS 6/7 APIs.
 struct PetSpinView: View {
     let name: String
-    let frames: [UIImage]
+    let frames: FrameAnimation
     @State private var crown: Double
     @State private var dragStart: Double?
 
-    init(name: String, frames: [UIImage], startFrame: Int = 0) {
+    init(name: String, frames: FrameAnimation, startFrame: Int = 0) {
         self.name = name
         self.frames = frames
         _crown = State(initialValue: Double(startFrame))
     }
+
+    private var pointsPerView: Double { max(4, 150 / Double(max(1, frames.count))) }
 
     private var index: Int {
         let count = max(1, frames.count)
@@ -28,12 +31,12 @@ struct PetSpinView: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            if frames.isEmpty {
-                Text("No pictures yet").foregroundColor(.secondary)
-            } else {
-                Image(uiImage: frames[index])
+            if let image = frames.image(index) {
+                Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
+            } else {
+                Text("No pictures yet").foregroundColor(.secondary)
             }
             Text("Turn the crown to spin \(name)")
                 .font(.footnote)
@@ -50,8 +53,8 @@ struct PetSpinView: View {
                 .onChanged { drag in
                     let start = dragStart ?? crown
                     dragStart = start
-                    // About 24 points of drag per view; dragging right turns the face right.
-                    crown = start + Double(drag.translation.width) / 24
+                    // About 150 points of drag (a screen width) per full turn; dragging right turns the face right.
+                    crown = start + Double(drag.translation.width) / pointsPerView
                 }
                 .onEnded { _ in
                     dragStart = nil

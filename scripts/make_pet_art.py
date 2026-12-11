@@ -10,10 +10,15 @@
 #   .venv-art/bin/python scripts/make_pet_art.py docs/concepts relay/pets
 #
 # Then bump each pet's packVersion in relay/pets/pets.json so watches re-download.
+#
+# Now that every pet is rendered from its 3D model by render_pet_frames.py, this
+# is only the fallback for a new pet without a model: pass its id(s) after the
+# folders so the 3D pets' art isn't overwritten, e.g. ... docs/concepts relay/pets mochi
 import sys, os, glob
 from PIL import Image, ImageOps
 import numpy as np
 SRC, OUT = sys.argv[1], sys.argv[2]
+ONLY = set(sys.argv[3:])  # pet ids to cut; none = all
 IDS = {"01":"pip","02":"mochi","03":"luna","04":"skye","05":"sunny","06":"coco","07":"tide","08":"biscuit"}
 # Pets whose three-quarter and side views turn to the viewer's left (checked by
 # eye); they are mirrored so every turntable turns the same way.
@@ -35,6 +40,7 @@ def crush(img):
     return Image.fromarray((a * k).astype(np.uint8))
 for f in sorted(glob.glob(os.path.join(SRC, "turnaround-*.jpg"))):
     pid = IDS[os.path.basename(f).split("-")[1]]
+    if ONLY and pid not in ONLY: continue
     img = Image.open(f).convert("RGB")
     L = np.asarray(img.convert("L"))
     mask = L > 40

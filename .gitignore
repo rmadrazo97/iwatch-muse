@@ -42,3 +42,8 @@ ExportOptions.plist
 # Other local files
 .venv/
 *.log
+
+# 3D models (Tripo GLB exports are ~150 MB; kept outside the repo) and render staging
+*.glb
+*.gltf
+relay/pets/*.rendering/

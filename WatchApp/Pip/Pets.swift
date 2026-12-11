@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -59,10 +60,77 @@ struct PetPack: Codable {
     let frames: [String: String]
 }
 
-/// Decoded frames for one state, ready to draw.
+/// One state's loop, or the turntable: frames drawn on demand.
+///
+/// A rendered pack has about 80 frames at 256 px, about 20 MB if all were
+/// decoded at once, so the frames stay JPEG bytes (about 1 MB) and only the few
+/// on screen are decoded (see `FrameSource`).
 struct FrameAnimation {
-    let images: [UIImage]
     let fps: Double
+    let count: Int
+    private let frame: (Int) -> UIImage?
+
+    /// A loop of the pack's frames.
+    init(paths: [String], fps: Double, source: FrameSource) {
+        self.fps = fps
+        count = paths.count
+        frame = { source.image(paths[$0]) }
+    }
+
+    /// Stills already in memory (the picker's thumbnails).
+    init(images: [UIImage], fps: Double) {
+        self.fps = fps
+        count = images.count
+        frame = { images[$0] }
+    }
+
+    /// The frame at `index`, wrapping around.
+    func image(_ index: Int) -> UIImage? {
+        guard count > 0 else { return nil }
+        return frame(((index % count) + count) % count)
+    }
+
+    /// Rendered loops carry their own motion; a single still gets the watch's light bob.
+    var isLoop: Bool { count > 1 }
+}
+
+/// The chosen pet's frames as JPEG/PNG bytes, decoded when drawn and kept in a
+/// small cache: about 4 MB at most, enough for the longest state loop.
+final class FrameSource {
+    private let files: [String: Data]
+    private var cache: [String: UIImage] = [:]
+    private var recent: [String] = []
+    private let limit = 16
+
+    init(files: [String: Data]) {
+        self.files = files
+    }
+
+    func has(_ path: String) -> Bool { files[path] != nil }
+
+    func image(_ path: String) -> UIImage? {
+        if let hit = cache[path] {
+            if recent.last != path {
+                recent.removeAll { $0 == path }
+                recent.append(path)
+            }
+            return hit
+        }
+        guard let data = files[path], let image = FrameSource.decode(data) else { return nil }
+        if recent.count >= limit { cache[recent.removeFirst()] = nil }
+        cache[path] = image
+        recent.append(path)
+        return image
+    }
+
+    /// Decodes now (not lazily at draw time), so the cache holds the bitmap and
+    /// dropping it frees the memory.
+    private static func decode(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        else { return nil }
+        return UIImage(cgImage: image)
+    }
 }
 
 /// The pet catalog and the chosen pet's art.
@@ -77,7 +145,7 @@ final class PetStore: ObservableObject {
     /// Frames of the chosen pet by state, when its pack has art.
     @Published private(set) var animations: [CharacterState: FrameAnimation] = [:]
     /// The chosen pet's turntable (front, then turning right), scrubbed with the Digital Crown.
-    @Published private(set) var turntable: [UIImage] = []
+    @Published private(set) var turntable: FrameAnimation?
     /// Picker stills by pet id. Only held while the picker is open (about 100 KB each decoded).
     @Published private(set) var thumbs: [String: UIImage] = [:]
     private var cachedPackID: String?
@@ -150,31 +218,23 @@ final class PetStore: ObservableObject {
         cachedPackID = nil
         cachedPackVersion = nil
         animations = [:]
-        turntable = []
+        turntable = nil
     }
 
     private func apply(_ pack: PetPack) {
-        // Decode each file once: the front still is shared by every state and the turntable.
-        var images: [String: UIImage] = [:]
-        func image(_ path: String) -> UIImage? {
-            if let cached = images[path] { return cached }
-            let decoded = pack.frames[path].flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
-            images[path] = decoded
-            return decoded
-        }
-        var decoded: [CharacterState: FrameAnimation] = [:]
+        // Keep the compressed bytes; frames are decoded only when drawn.
+        let source = FrameSource(files: pack.frames.compactMapValues { Data(base64Encoded: $0) })
+        var loops: [CharacterState: FrameAnimation] = [:]
         for (name, set) in pack.pet.states {
-            guard let state = CharacterState(rawValue: name), !set.frames.isEmpty else { continue }
-            let frames = set.frames.compactMap(image)
-            if frames.count == set.frames.count {
-                decoded[state] = FrameAnimation(images: frames, fps: max(1, min(30, set.fps)))
-            }
+            guard let state = CharacterState(rawValue: name), !set.frames.isEmpty,
+                  set.frames.allSatisfy(source.has) else { continue }
+            loops[state] = FrameAnimation(paths: set.frames, fps: max(1, min(30, set.fps)), source: source)
         }
-        let turn = (pack.pet.turntable?.frames ?? []).compactMap(image)
+        let turn = pack.pet.turntable?.frames ?? []
         cachedPackID = pack.pet.id
         cachedPackVersion = pack.pet.packVersion
-        animations = decoded
-        turntable = turn.count == pack.pet.turntable?.frames.count ? turn : []
+        animations = loops
+        turntable = !turn.isEmpty && turn.allSatisfy(source.has) ? FrameAnimation(paths: turn, fps: 1, source: source) : nil
     }
 
     private static func bundledCatalog() -> [Pet] {

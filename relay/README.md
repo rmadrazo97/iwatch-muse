@@ -112,9 +112,11 @@ The watch's pets live in [`pets/pets.json`](pets/pets.json). It is bundled into 
 }
 ```
 
-- **Art:** files live in `pets/<id>/` (PNG or JPEG); paths can't leave the pet's folder. The current art is made by [`scripts/make_pet_art.py`](../scripts/make_pet_art.py) from the concepts in [`docs/concepts`](../docs/concepts/README.md): every state shows `front.jpg` (the watch adds a light bob) and `turn-1..5.jpg` complete the turntable.
+- **Art:** files live in `pets/<id>/` (PNG or JPEG), in subfolders if you like; paths can't leave the pet's folder. Two kinds of art ship today:
+  - **3D pets** (all eight today) are rendered by [`scripts/render_pet_frames.py`](../scripts/render_pet_frames.py) from a Tripo AI model: `front.jpg`, `thumb.jpg`, a 36-view turntable (`front.jpg` then `turn/01..35.jpg`) and a short loop per state (`idle/NN.jpg` and so on, 4–12 frames at 6–12 fps). The watch plays the loops as they are; the speaking loop is one squash, played once per spoken word.
+  - **Concept pets** (the fallback for a pet without a model; the six-view stills `make_pet_art.py` makes) are cut by [`scripts/make_pet_art.py`](../scripts/make_pet_art.py) from the concepts in [`docs/concepts`](../docs/concepts/README.md): every state shows `front.jpg` (the watch adds a light bob) and `turn-1..5.jpg` complete a 6-view turntable.
 - **No art:** a state with `frameCount: 0` makes the watch draw its SwiftUI blob in the pet's `colors`.
-- **Packs:** `GET /pets/<id>/pack` returns `{ formatVersion, pet, frames: { "front.jpg": "<base64>", ... } }`, with each file once even if several states use it, capped at 1.5 MB. Keep art small for the Series 3: the current packs are 256 px JPEGs, about 60–75 KB per pet.
+- **Packs:** `GET /pets/<id>/pack` returns `{ formatVersion, pet, frames: { "front.jpg": "<base64>", ... } }`, with each file once even if several states use it, capped at 1.5 MB. Keep art small for the Series 3: the packs are 256 px JPEGs, about 60–75 KB for a concept pet and about 700–880 KB for a 3D pet's 77 frames. The watch keeps the JPEG bytes and decodes only the frames on screen (at most 16 at a time, about 4 MB).
 - **Thumbnails:** `GET /pets/<id>/thumb` returns the `thumb` image itself (`image/jpeg` or `image/png`), or 404 if the pet has none.
 - **Caching:** the watch caches only the chosen pet's pack and re-downloads it when `packVersion` changes.
 - **Validation:** the relay checks the file at start and refuses to run with a clear message if it's malformed (`PETS_DIR` points elsewhere).
